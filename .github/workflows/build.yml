@@ -1,0 +1,100 @@
+name: 🐳 Create and publish a Docker image
+
+on:
+  push:
+    branches:
+      - main
+      - dev
+    # Release tags are `shelf@X.Y.Z`. Without this the workflow never runs for a
+    # release, so the version-pinned image the release notes tell self-hosted
+    # operators to pull is never built.
+    tags:
+      - "shelf@*"
+
+permissions:
+  actions: write
+  contents: read
+  packages: write
+
+env:
+  REGISTRY: ghcr.io
+  IMAGE_NAME: ${{ github.repository }}
+
+jobs:
+  build:
+    name: 🐳 Build
+    if: ${{ github.ref == 'refs/heads/main' || github.ref == 'refs/heads/dev' || github.ref_type == 'tag' }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: 🛑 Cancel Previous Runs
+        uses: styfle/cancel-workflow-action@d07a454dad7609a92316b57b23c9ccfd4f59af66 # 0.13.1
+
+      - name: ⬇️ Checkout repo
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: 🥡 Set up QEMU
+        uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
+
+      - name: ✖️ Set up Docker Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - name: ⚡️ Cache Docker layers
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: /tmp/.buildx-cache
+          key: ${{ runner.os }}-buildx-${{ github.sha }}
+          restore-keys: |
+            ${{ runner.os }}-buildx-
+
+      - name: 👋 Log in to the Container registry
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: 🧪 Extract metadata (tags, labels) for Docker
+        id: meta
+        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
+        with:
+          images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
+          # `latest` is published by exactly one rule below, gated on `main`.
+          # The default `latest=auto` would ALSO emit it for `type=match`, so a
+          # release tag would move `latest` — and tagging an older commit for a
+          # hotfix would drag `latest` backwards with it.
+          flavor: |
+            latest=false
+          # `type=ref,event=tag` would emit the git tag verbatim, but a Docker tag
+          # cannot contain `@` — `shelf@2.1.2` is sanitised into something that is
+          # not the version anyone was told to pull. Match the version out of the
+          # tag instead, so a release publishes a plain `2.1.2` image alongside
+          # `latest`.
+          tags: |
+            type=raw,value=latest,enable=${{ github.ref == format('refs/heads/{0}', 'main') }}
+            type=ref,enable=${{ github.ref_type != 'tag' }},suffix=-{{sha}},event=branch
+            type=match,pattern=shelf@(.*),group=1
+
+      - name: 🛠 Build and push Docker image
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: apps/webapp/Dockerfile.image
+          platforms: linux/amd64,linux/arm64
+          push: true
+          # Note: provenance fixes unknown/unknown platform to be generated on build
+          # https://github.com/orgs/community/discussions/45969#discussioncomment-8170787
+          # https://github.com/docker/build-push-action/issues/820#issuecomment-1445131521
+          provenance: false
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          build-args: |
+            BUILDTIME=${{ fromJSON(steps.meta.outputs.json).labels['org.opencontainers.image.created'] }}
+            REVISION=${{ fromJSON(steps.meta.outputs.json).labels['org.opencontainers.image.revision'] }}
+            COMMIT_SHA=${{ github.sha }}
+          cache-from: type=local,src=/tmp/.buildx-cache
+          cache-to: type=local,mode=max,dest=/tmp/.buildx-cache-new
+
+      - name: 🚚 Move cache
+        run: |
+          rm -rf /tmp/.buildx-cache
+          mv /tmp/.buildx-cache-new /tmp/.buildx-cache
