@@ -7,6 +7,7 @@ import {
   refreshAccessToken,
   validateSession,
 } from "~/modules/auth/service.server";
+import { needsSecondFactor } from "~/modules/auth/two-factor.server";
 import { getClientIpFromHeaders } from "~/utils/client-ip.server";
 import { SERVER_URL } from "~/utils/env";
 import { ShelfError } from "~/utils/error";
@@ -207,9 +208,26 @@ export function protect({
         `${onFailRedirectTo}?redirectTo=${pathToCheck}${LOGGED_OUT_PARAM}`
       );
     }
+
+    // A member with an authenticator app must pass the code step before any
+    // other page. Checked here, on every protected request, so every way of
+    // signing in is covered. If the check itself fails the member is still
+    // sent to the code step: failing open would skip 2FA.
+    if (pathToCheck !== TWO_FACTOR_PATH) {
+      const mustVerify = await needsSecondFactor(auth).catch(() => true);
+      if (mustVerify) {
+        return redirectToLogin(
+          c,
+          `${TWO_FACTOR_PATH}?redirectTo=${encodeURIComponent(pathToCheck)}`
+        );
+      }
+    }
     return next();
   });
 }
+
+/** The sign-in code step for members with two-factor authentication. */
+const TWO_FACTOR_PATH = "/two-factor";
 
 /**
  * Sends a signed-out request to the login page.

@@ -18,6 +18,7 @@ import {
   SidebarMenuItem,
   useSidebar,
 } from "./sidebar";
+import { ThemeSwitcher } from "./theme-switcher";
 
 export default function SidebarUserMenu() {
   const { user } = useLoaderData<typeof loader>();
@@ -77,6 +78,7 @@ export default function SidebarUserMenu() {
               </div>
             </DropdownMenuLabel>
             <DropdownMenuSeparator />
+            <ThemeSwitcher />
             <DropdownMenuItem
               asChild
               className="cursor-pointer gap-2 border-b border-gray-200 p-2"

@@ -255,6 +255,7 @@ export default function AssetModelForm({ assetModel }: AssetModelFormProps) {
             }
             previewAlt="Asset model image"
             validateFileAtom={assetModelImageValidateFileAtom}
+            extraSources={{ searchTermField: "name" }}
             hint={IMAGE_HINT_8MB}
             belowInput={
               // Blast radius: replacing this image changes what these assets

@@ -1,0 +1,259 @@
+/*
+  Custom build theme: light and dark colour values.
+  Tailwind colours read these variables (see tailwind.config.ts).
+  The theme is chosen by <html data-theme="light|dark">, set before paint
+  by the inline script in root.tsx.
+*/
+:root {
+  --c-white: 255 255 255;
+  --c-gray-25: 252 252 253;
+  --c-gray-50: 249 250 251;
+  --c-gray-100: 242 244 247;
+  --c-gray-200: 234 236 240;
+  --c-gray-300: 208 213 221;
+  --c-gray-400: 152 162 179;
+  --c-gray-500: 102 112 133;
+  --c-gray-600: 71 84 103;
+  --c-gray-700: 52 64 84;
+  --c-gray-800: 29 41 57;
+  --c-gray-900: 16 24 40;
+  --c-primary-25: 254 250 245;
+  --c-primary-50: 254 246 238;
+  --c-primary-100: 253 234 215;
+  --c-primary-200: 249 219 175;
+  --c-primary-300: 247 178 122;
+  --c-primary-400: 243 135 68;
+  --c-primary-500: 239 104 32;
+  --c-primary-600: 239 104 32;
+  --c-primary-700: 239 104 32;
+  --c-primary-800: 147 47 25;
+  --c-primary-900: 119 41 23;
+  --c-error-25: 255 251 250;
+  --c-error-50: 254 243 242;
+  --c-error-100: 254 228 226;
+  --c-error-200: 254 205 202;
+  --c-error-300: 253 162 155;
+  --c-error-400: 249 112 102;
+  --c-error-500: 240 68 56;
+  --c-error-600: 217 45 32;
+  --c-error-700: 180 35 24;
+  --c-error-800: 145 32 24;
+  --c-error-900: 122 39 26;
+  --c-warning-25: 255 252 245;
+  --c-warning-50: 255 250 235;
+  --c-warning-100: 254 240 199;
+  --c-warning-200: 254 223 137;
+  --c-warning-300: 254 200 75;
+  --c-warning-400: 253 176 34;
+  --c-warning-500: 247 144 9;
+  --c-warning-600: 220 104 3;
+  --c-warning-700: 181 71 8;
+  --c-warning-800: 147 55 13;
+  --c-warning-900: 122 46 14;
+  --c-success-25: 246 254 249;
+  --c-success-50: 236 253 243;
+  --c-success-100: 209 250 223;
+  --c-success-200: 166 244 197;
+  --c-success-300: 108 233 166;
+  --c-success-400: 50 213 131;
+  --c-success-500: 18 183 106;
+  --c-success-600: 3 152 85;
+  --c-success-700: 2 122 72;
+  --c-success-800: 5 96 58;
+  --c-success-900: 5 79 49;
+  --c-text-black: 0 0 0;
+}
+
+html[data-theme="dark"] {
+  color-scheme: dark;
+  --c-white: 24 24 27;
+  --c-gray-25: 20 20 22;
+  --c-gray-50: 28 28 31;
+  --c-gray-100: 35 35 39;
+  --c-gray-200: 46 46 51;
+  --c-gray-300: 63 63 70;
+  --c-gray-400: 113 113 122;
+  --c-gray-500: 161 161 170;
+  --c-gray-600: 185 185 193;
+  --c-gray-700: 212 212 216;
+  --c-gray-800: 228 228 231;
+  --c-gray-900: 244 244 245;
+  --c-primary-25: 33 21 13;
+  --c-primary-50: 42 26 15;
+  --c-primary-100: 58 34 18;
+  --c-primary-200: 92 52 22;
+  --c-primary-300: 164 81 28;
+  --c-primary-400: 243 135 68;
+  --c-primary-500: 239 104 32;
+  --c-primary-600: 239 104 32;
+  --c-primary-700: 243 135 68;
+  --c-primary-800: 247 178 122;
+  --c-primary-900: 253 234 215;
+  --c-error-25: 36 19 19;
+  --c-error-50: 44 21 21;
+  --c-error-100: 61 26 24;
+  --c-error-200: 92 33 29;
+  --c-error-300: 145 32 24;
+  --c-error-400: 249 112 102;
+  --c-error-500: 240 68 56;
+  --c-error-600: 249 112 102;
+  --c-error-700: 253 162 155;
+  --c-error-800: 254 205 202;
+  --c-error-900: 254 228 226;
+  --c-warning-25: 35 27 13;
+  --c-warning-50: 43 33 14;
+  --c-warning-100: 61 45 16;
+  --c-warning-200: 92 66 18;
+  --c-warning-300: 147 55 13;
+  --c-warning-400: 253 176 34;
+  --c-warning-500: 247 144 9;
+  --c-warning-600: 253 176 34;
+  --c-warning-700: 254 200 75;
+  --c-warning-800: 254 223 137;
+  --c-warning-900: 254 240 199;
+  --c-success-25: 15 31 23;
+  --c-success-50: 17 38 27;
+  --c-success-100: 20 51 34;
+  --c-success-200: 23 74 48;
+  --c-success-300: 5 96 58;
+  --c-success-400: 50 213 131;
+  --c-success-500: 18 183 106;
+  --c-success-600: 50 213 131;
+  --c-success-700: 108 233 166;
+  --c-success-800: 166 244 197;
+  --c-success-900: 209 250 223;
+  --c-text-black: 244 244 245;
+}
+
+/* Dark-mode values for things outside the Tailwind palette */
+html[data-theme="dark"] {
+  --tw-ring-color: #5c3416;
+  --sidebar-background: rgb(var(--c-white));
+  --sidebar-foreground: 240 5% 84%;
+  --sidebar-primary: 0 0% 98%;
+  --sidebar-primary-foreground: 240 6% 10%;
+  --sidebar-accent: 240 4% 16%;
+  --sidebar-accent-foreground: 0 0% 98%;
+  --sidebar-border: 240 4% 20%;
+}
+html[data-theme="dark"] .bg-\[\#FFF8E1\] {
+  background-color: #2b210e;
+}
+html[data-theme="dark"] .border-\[\#FFE082\] {
+  border-color: #5c4212;
+}
+html[data-theme="dark"] .border-\[\#E3E4E8\] {
+  border-color: #2e2e33;
+}
+
+/* Logos: show the variant that matches the theme */
+.brand-on-dark {
+  display: none;
+}
+html[data-theme="dark"] .brand-on-light {
+  display: none;
+}
+html[data-theme="dark"] .brand-on-dark {
+  display: inline-block;
+}
+
+/*
+ * Form fields: the forms plugin paints inputs with a fixed white. These rules
+ * have the same specificity as the plugin's and load after it, so fields use
+ * the theme's surface colour, while any field with its own bg-* class still
+ * wins (a class outranks them).
+ */
+input:where(:not([type="range"], [type="file"], [type="checkbox"], [type="radio"])),
+textarea,
+select {
+  background-color: rgb(var(--c-white));
+}
+html[data-theme="dark"] [type="checkbox"]:not(:checked),
+html[data-theme="dark"] [type="radio"]:not(:checked) {
+  background-color: rgb(var(--c-white));
+  border-color: rgb(var(--c-gray-400));
+}
+
+/*
+ * Badges coloured from a user-picked colour (categories): on the dark theme
+ * the text and dot use a lightened version of the colour, without the
+ * multiply blend that makes them vanish on a dark surface. The plain colour
+ * is the fallback for browsers without color-mix().
+ */
+html[data-theme="dark"] .auto-color-badge {
+  mix-blend-mode: normal !important;
+  color: #e4e4e7 !important;
+  color: color-mix(in srgb, var(--badge-color) 45%, #ffffff) !important;
+}
+html[data-theme="dark"] .auto-color-badge > .badge-dot {
+  background-color: color-mix(in srgb, var(--badge-color) 70%, #ffffff) !important;
+}
+
+/* Blue and purple (booking states, links): light values are Tailwind's own. */
+:root {
+  --c-blue-50: 239 246 255;
+  --c-blue-100: 219 234 254;
+  --c-blue-200: 191 219 254;
+  --c-blue-300: 147 197 253;
+  --c-blue-400: 96 165 250;
+  --c-blue-500: 59 130 246;
+  --c-blue-600: 37 99 235;
+  --c-blue-700: 29 78 216;
+  --c-blue-800: 30 64 175;
+  --c-blue-900: 30 58 138;
+  --c-blue-950: 23 37 84;
+  --c-purple-50: 250 245 255;
+  --c-purple-100: 243 232 255;
+  --c-purple-200: 233 213 255;
+  --c-purple-300: 216 180 254;
+  --c-purple-400: 192 132 252;
+  --c-purple-500: 168 85 247;
+  --c-purple-600: 147 51 234;
+  --c-purple-700: 126 34 206;
+  --c-purple-800: 107 33 168;
+  --c-purple-900: 88 28 135;
+  --c-purple-950: 59 7 100;
+}
+html[data-theme="dark"] {
+  --c-blue-50: 20 30 56;
+  --c-blue-100: 23 37 84;
+  --c-blue-200: 30 58 138;
+  --c-blue-300: 30 64 175;
+  --c-blue-400: 59 130 246;
+  --c-blue-500: 59 130 246;
+  --c-blue-600: 96 165 250;
+  --c-blue-700: 147 197 253;
+  --c-blue-800: 191 219 254;
+  --c-blue-900: 219 234 254;
+  --c-blue-950: 239 246 255;
+  --c-purple-50: 38 20 56;
+  --c-purple-100: 59 7 100;
+  --c-purple-200: 88 28 135;
+  --c-purple-300: 107 33 168;
+  --c-purple-400: 168 85 247;
+  --c-purple-500: 168 85 247;
+  --c-purple-600: 192 132 252;
+  --c-purple-700: 216 180 254;
+  --c-purple-800: 233 213 255;
+  --c-purple-900: 243 232 255;
+  --c-purple-950: 250 245 255;
+}
+
+/*
+ * Calendar entries: the text colour is set inline from the badge palette,
+ * which is dark on light. On the dark theme each status uses a light shade.
+ * A reservation request waiting for approval keeps its orange, darkened.
+ */
+html[data-theme="dark"] .calendar-event-text { color: rgb(var(--c-gray-700)) !important; }
+html[data-theme="dark"] .calendar-event-text[data-status="RESERVED"] { color: rgb(var(--c-blue-700)) !important; }
+html[data-theme="dark"] .calendar-event-text[data-status="ONGOING"] { color: rgb(var(--c-purple-700)) !important; }
+html[data-theme="dark"] .calendar-event-text[data-status="OVERDUE"] { color: rgb(var(--c-error-700)) !important; }
+html[data-theme="dark"] .calendar-event-text[data-status="COMPLETE"] { color: rgb(var(--c-success-700)) !important; }
+html[data-theme="dark"] .calendar-pending {
+  background-color: #3a2410 !important;
+  border-color: #9a5b1c !important;
+}
+html[data-theme="dark"] .calendar-pending.calendar-event-text,
+html[data-theme="dark"] .calendar-pending .calendar-event-text {
+  color: #fdba74 !important;
+}

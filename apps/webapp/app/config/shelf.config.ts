@@ -19,11 +19,12 @@ export const config: Config = {
   disableSSO: DISABLE_SSO || false,
   enableScim: ENABLE_SCIM || false,
 
+  // logos are served from /brand (the branding folder, see shelf-aio)
   logoPath: {
-    fullLogo: "/static/images/logo-full-color(x2).png",
-    symbol: "/static/images/shelf-symbol.png",
+    fullLogo: "/brand/logo",
+    symbol: "/brand/symbol",
   },
-  faviconPath: "/static/favicon.ico",
+  faviconPath: "/brand/favicon",
   emailPrimaryColor: "#EF6820",
   showHowDidYouFindUs: SHOW_HOW_DID_YOU_FIND_US || false,
   collectBusinessIntel:

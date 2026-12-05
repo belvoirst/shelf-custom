@@ -21,6 +21,7 @@ import {
   createSsoRequiredError,
   getLegacyLoginDecisionForUser,
 } from "~/modules/auth/sso-enforcement.server";
+import { getAssuranceLevel } from "~/modules/auth/two-factor.server";
 import { ShelfError } from "~/utils/error";
 import { Logger } from "~/utils/logger";
 import {
@@ -72,6 +73,22 @@ export async function requireMobileAuth(request: Request) {
       message: "Invalid or expired token",
       label: "Auth",
       status: 401,
+    });
+  }
+
+  // The companion app has no two-factor step, so a member with an
+  // authenticator app is refused unless the token already passed one.
+  const hasTotp = (authUser.factors ?? []).some(
+    (f) => f.factor_type === "totp" && f.status === "verified"
+  );
+  if (hasTotp && getAssuranceLevel(token) !== "aal2") {
+    throw new ShelfError({
+      cause: null,
+      message:
+        "This account uses two-factor authentication. Sign in on the website instead.",
+      label: "Auth",
+      status: 401,
+      shouldBeCaptured: false,
     });
   }
 

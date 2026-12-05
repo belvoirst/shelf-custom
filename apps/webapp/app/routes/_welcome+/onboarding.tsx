@@ -51,7 +51,7 @@ import {
 } from "~/modules/signup-intent/cookie.server";
 import { resolveOnboardingDestination } from "~/modules/signup-intent/schema";
 import { getUserByID, updateUser } from "~/modules/user/service.server";
-import { appendToMetaTitle } from "~/utils/append-to-meta-title";
+import { appendToMetaTitle, brandName } from "~/utils/append-to-meta-title";
 import { getClientIpFromHeaders } from "~/utils/client-ip.server";
 import { setCookie } from "~/utils/cookies.server";
 import { ENABLE_PREMIUM_FEATURES, SMTP_FROM } from "~/utils/env";
@@ -281,7 +281,7 @@ export async function loader({ context, request }: LoaderFunctionArgs) {
 
     const title = "Set up your account";
     const subHeading =
-      "You are almost ready to use Shelf. We just need some basic information to get you started.";
+      `You are almost ready to use ${brandName()}. We just need some basic information to get you started.`;
 
     return data(
       payload({

@@ -54,6 +54,7 @@ export default function AccountDetailsPage() {
     { to: "workspace", content: "Workspaces" },
     { to: "calendars", content: "Calendars" },
     { to: "notifications", content: "Notifications" },
+    { to: "security", content: "Security" },
   ];
 
   const enablePremium = useRouteLoaderData<typeof layoutLoader>(

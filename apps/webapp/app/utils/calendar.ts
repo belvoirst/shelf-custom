@@ -50,6 +50,8 @@ export function availabilityEventClassNames(
  * class it can read as a literal.
  */
 const PENDING_APPROVAL_CLASSES = [
+  // Marker for the dark theme (styles/theme-vars.css).
+  "calendar-pending",
   "md:!text-[#B54708]",
   "md:bg-[#FFF3E0]",
   "md:border-[#F9C98A]",

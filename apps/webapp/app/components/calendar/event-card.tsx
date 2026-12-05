@@ -198,10 +198,12 @@ export default function renderEventCard({ event }: EventCardProps) {
       <HoverCardTrigger asChild>
         <div
           className={tw(
-            "!hover:bg-purple-100 flex items-center gap-1 whitespace-normal bg-transparent lg:truncate",
+            "calendar-event-text !hover:bg-purple-100 flex items-center gap-1 whitespace-normal bg-transparent lg:truncate",
             event.extendedProps?.className
           )}
           style={{ color: colors.text }}
+          // Read by the dark theme (styles/theme-vars.css) to pick a light text colour.
+          data-status={calendarDisplayStatus(booking)}
         >
           <div
             ref={triggerRefCallback}

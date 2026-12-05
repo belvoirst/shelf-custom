@@ -26,12 +26,13 @@
  * @see {@link file://../../atoms/file.ts} Validation atoms
  */
 import type { ChangeEvent, ReactNode } from "react";
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import type { WritableAtom } from "jotai";
 import { useSetAtom } from "jotai";
 import { defaultValidateFileAtom } from "~/atoms/file";
 import { ACCEPT_SUPPORTED_IMAGES } from "~/utils/constants";
 import { tw } from "~/utils/tw";
+import { ImageSourceButtons } from "./image-source-buttons";
 import Input from "./input";
 
 /** Hint for the default 4 MB limit of {@link defaultValidateFileAtom}. */
@@ -85,6 +86,11 @@ type ImageFileFieldProps = {
   /** Error to show under the input (server or client validation). */
   error?: string;
   disabled?: boolean;
+  /**
+   * Shows the extra image sources (camera, web address, Google Images).
+   * `searchTermField` names the form field whose value is searched for.
+   */
+  extraSources?: { searchTermField?: string };
 };
 
 /**
@@ -105,10 +111,12 @@ export function ImageFileField({
   onFileChange,
   error,
   disabled,
+  extraSources,
 }: ImageFileFieldProps) {
   const validateFile = useSetAtom(validateFileAtom);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const hintId = useId();
+  const fieldRef = useRef<HTMLDivElement>(null);
 
   // Each object URL pins its file in memory until revoked: release the old
   // one when the preview changes, and the last one on unmount.
@@ -133,6 +141,40 @@ export function ImageFileField({
     onFileChange?.(file);
   }
 
+  /** The field's own file input, which the form submits. */
+  function fileInput() {
+    return fieldRef.current?.querySelector<HTMLInputElement>(
+      'input[type="file"][name]'
+    );
+  }
+
+  /**
+   * Puts a file from another source into the file input, then runs the same
+   * validation and preview as a picked file.
+   *
+   * @param file - Image from the camera or a web address
+   */
+  function applyFile(file: File) {
+    const input = fileInput();
+    if (!input) return;
+    const transfer = new DataTransfer();
+    transfer.items.add(file);
+    input.files = transfer.files;
+    handleChange({
+      target: input,
+      currentTarget: input,
+    } as ChangeEvent<HTMLInputElement>);
+  }
+
+  /** Current value of the form field the Google search uses. */
+  function searchTerm() {
+    const field = extraSources?.searchTermField;
+    const form = fileInput()?.form;
+    if (!field || !form) return "";
+    const value = new FormData(form).get(field);
+    return typeof value === "string" ? value : "";
+  }
+
   const picture = previewUrl ? (
     <img src={previewUrl} alt={previewAlt} className={tw(previewClassName)} />
   ) : (
@@ -140,10 +182,19 @@ export function ImageFileField({
   );
 
   return (
-    <div className="flex gap-3">
+    <div ref={fieldRef} className="flex gap-3">
       {picture ? <div className="shrink-0">{picture}</div> : null}
       <div className="flex min-w-0 flex-col">
         {aboveInput}
+        {extraSources ? (
+          <ImageSourceButtons
+            onFile={applyFile}
+            getSearchTerm={
+              extraSources.searchTermField ? searchTerm : undefined
+            }
+            disabled={disabled}
+          />
+        ) : null}
         {/* DOM order is the large-screen order; small screens move the hint
             below the input. */}
         <div id={hintId} className="order-last mt-2 lg:order-none lg:mt-0">

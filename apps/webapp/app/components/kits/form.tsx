@@ -378,6 +378,7 @@ function KitsFormInner({
             }
             previewAlt="Kit image"
             validateFileAtom={assetImageValidateFileAtom}
+            extraSources={{ searchTermField: "name" }}
             hint={IMAGE_HINT_8MB}
             error={imageError}
             disabled={disabled}

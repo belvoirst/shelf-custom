@@ -35,7 +35,7 @@ import {
   signupIntentNotice,
 } from "~/modules/signup-intent/schema";
 import { findUserByEmail } from "~/modules/user/service.server";
-import { appendToMetaTitle } from "~/utils/append-to-meta-title";
+import { appendToMetaTitle, brandName } from "~/utils/append-to-meta-title";
 import { getClientIpFromHeaders } from "~/utils/client-ip.server";
 import {
   ShelfError,
@@ -58,7 +58,7 @@ import { passwordSchema } from "~/utils/zod";
 
 export async function loader({ context, request }: LoaderFunctionArgs) {
   const title = "Create an account";
-  const subHeading = "Start your journey with Shelf";
+  const subHeading = `Start your journey with ${brandName()}`;
 
   try {
     assertSignupEnabled();

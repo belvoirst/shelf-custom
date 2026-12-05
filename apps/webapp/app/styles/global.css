@@ -17,7 +17,7 @@
 
 :root {
   --tw-ring-color: #eaf2ff;
-  --sidebar-background: theme(colors.white);
+  --sidebar-background: rgb(var(--c-white));
   --sidebar-foreground: 240 5.3% 26.1%;
   --sidebar-primary: 240 5.9% 10%;
   --sidebar-primary-foreground: 0 0% 98%;

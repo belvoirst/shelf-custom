@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import { darkenColor } from "~/utils/color-contrast";
 import { tw } from "~/utils/tw";
 
@@ -34,6 +34,9 @@ export const Badge = ({
   return (
     <span
       style={{
+        // Read by the dark theme (styles/theme-vars.css), which lightens
+        // auto-coloured badges instead of darkening them.
+        ...(textColor ? {} : ({ "--badge-color": color } as CSSProperties)),
         backgroundColor: !noBg ? finalBgColor : undefined,
         color: finalTextColor,
         // Only use mix-blend-mode for auto-generated colors (user categories)
@@ -42,6 +45,7 @@ export const Badge = ({
       }}
       className={tw(
         "inline-flex items-center rounded-2xl py-[2px] pl-[6px] text-[12px] font-medium",
+        !textColor && "auto-color-badge",
         withDot ? " gap-1 pr-2" : "px-2",
         className
       )}
@@ -51,7 +55,7 @@ export const Badge = ({
           style={{
             backgroundColor: finalTextColor,
           }}
-          className="size-1.5 rounded-full"
+          className="badge-dot size-1.5 rounded-full"
         />
       ) : null}
 

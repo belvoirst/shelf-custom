@@ -1213,6 +1213,7 @@ const AssetFormInner = ({
             }
             previewAlt="Asset main image"
             validateFileAtom={assetImageValidateFileAtom}
+            extraSources={{ searchTermField: "title" }}
             hint={
               <>
                 Accepts PNG, JPG, JPEG, or WebP (max.8 MB). Resized to 1200px

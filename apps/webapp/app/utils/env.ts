@@ -13,6 +13,7 @@ declare global {
       CRISP_WEBSITE_ID: string;
       CLOUDFLARE_WEB_ANALYTICS_TOKEN: string;
       ENABLE_PREMIUM_FEATURES: string;
+      BRAND_NAME: string;
       MAINTENANCE_MODE: string;
       CHROME_EXECUTABLE_PATH: string;
       URL_SHORTENER: string;
@@ -51,6 +52,7 @@ declare global {
       STRIPE_SECRET_KEY: string;
       STRIPE_WEBHOOK_ENDPOINT_SECRET: string;
       ENABLE_PREMIUM_FEATURES: string;
+      BRAND_NAME: string;
       DISABLE_SIGNUP: string;
       DISABLE_SSO: string;
       ENABLE_SCIM: string;
@@ -638,6 +640,7 @@ export const CHROME_EXECUTABLE_PATH = getEnv("CHROME_EXECUTABLE_PATH", {
 export function getBrowserEnv() {
   return {
     NODE_ENV,
+    BRAND_NAME: process.env.BRAND_NAME || "",
     SUPABASE_URL,
     SUPABASE_ANON_PUBLIC,
     MAPTILER_TOKEN,

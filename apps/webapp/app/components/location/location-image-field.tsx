@@ -52,6 +52,7 @@ export function LocationImageField({
         />
       }
       previewAlt="Location image"
+      extraSources={{ searchTermField: "name" }}
       error={error}
       disabled={disabled}
     />

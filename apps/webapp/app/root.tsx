@@ -35,7 +35,9 @@ import fontsStylesheetUrl from "./styles/fonts.css?url";
 import globalStylesheetUrl from "./styles/global.css?url";
 import nProgressCustomStyles from "./styles/nprogress.css?url";
 import pmDocStylesheetUrl from "./styles/pm-doc.css?url";
+import themeVarsStylesheetUrl from "./styles/theme-vars.css?url";
 import styles from "./tailwind.css?url";
+import { brandName } from "./utils/append-to-meta-title";
 import {
   BROWSER_SUPPORT_CHECK_SCRIPT,
   BROWSER_SUPPORT_GATE_STYLES,
@@ -60,6 +62,7 @@ import {
 import { useNonce } from "./utils/nonce-provider";
 import { isAdmin } from "./utils/roles.server";
 import { splashScreenLinks } from "./utils/splash-screen-links";
+import { THEME_INIT_SCRIPT } from "./utils/theme/theme";
 
 export interface RootData {
   env: typeof getBrowserEnv;
@@ -71,13 +74,14 @@ export const handle = {
 };
 
 export const links: LinksFunction = () => [
-  { rel: "manifest", href: "/static/manifest.json" },
-  { rel: "apple-touch-icon", href: config.faviconPath },
+  { rel: "manifest", href: "/brand/manifest.json" },
+  { rel: "apple-touch-icon", href: "/brand/app-icon" },
   { rel: "icon", href: config.faviconPath },
   ...splashScreenLinks,
   { rel: "stylesheet", href: styles },
   { rel: "stylesheet", href: fontsStylesheetUrl },
   { rel: "stylesheet", href: globalStylesheetUrl },
+  { rel: "stylesheet", href: themeVarsStylesheetUrl },
   { rel: "stylesheet", href: pmDocStylesheetUrl },
   { rel: "stylesheet", href: nProgressStyles },
   { rel: "stylesheet", href: nProgressCustomStyles },
@@ -85,7 +89,7 @@ export const links: LinksFunction = () => [
 
 export const meta: MetaFunction = () => [
   {
-    title: "shelf.nu",
+    title: brandName(),
   },
 ];
 
@@ -205,7 +209,7 @@ export function Layout({ children }: { children: ReactNode }) {
   }, []);
 
   return (
-    <html lang="en" className="overflow-hidden">
+    <html lang="en" className="overflow-hidden" suppressHydrationWarning>
       <head>
         <meta charSet="utf-8" />
         <meta name="viewport" content="width=device-width,initial-scale=1" />
@@ -223,6 +227,12 @@ export function Layout({ children }: { children: ReactNode }) {
             screen below instead of a spinner. The inline style keeps that
             screen hidden until the script flags the document, without relying
             on a linked stylesheet. See `utils/browser-support.ts`. */}
+        {/* apply the light/dark theme before first paint */}
+        <script
+          nonce={nonce}
+          // eslint-disable-next-line react/no-danger
+          dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }}
+        />
         <style nonce={nonce}>{BROWSER_SUPPORT_GATE_STYLES}</style>
         <script
           nonce={nonce}
