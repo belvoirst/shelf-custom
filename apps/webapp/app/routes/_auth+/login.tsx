@@ -13,6 +13,7 @@ import {
 
 import { useZorm } from "react-zorm";
 import { z } from "zod";
+import { PasskeySignInButton } from "~/components/auth/passkey-sign-in-button";
 import { Form } from "~/components/custom-form";
 
 import Input from "~/components/forms/input";
@@ -22,6 +23,7 @@ import { config } from "~/config/shelf.config";
 import { useSearchParams } from "~/hooks/search-params";
 import { useAutoFocus } from "~/hooks/use-auto-focus";
 import { ContinueWithEmailForm } from "~/modules/auth/components/continue-with-email-form";
+import { passkeysEnabled } from "~/modules/auth/passkey.server";
 import {
   INVALID_CREDENTIALS_MESSAGE,
   signInWithEmail,
@@ -61,7 +63,15 @@ export function loader({ context }: LoaderFunctionArgs) {
     return redirect("/");
   }
 
-  return data(payload({ title, subHeading, disableSignup, disableSSO }));
+  return data(
+    payload({
+      title,
+      subHeading,
+      disableSignup,
+      disableSSO,
+      passkeys: passkeysEnabled(),
+    })
+  );
 }
 
 const LoginFormSchema = z.object({
@@ -196,7 +206,8 @@ export const meta: MetaFunction<typeof loader> = ({ data }) => [
 ];
 
 export default function IndexLoginForm() {
-  const { disableSignup, disableSSO } = useLoaderData<typeof loader>();
+  const { disableSignup, disableSSO, passkeys } =
+    useLoaderData<typeof loader>();
   const zo = useZorm("NewQuestionWizardScreen", LoginFormSchema);
   const [searchParams] = useSearchParams();
   const redirectTo = searchParams.get("redirectTo") ?? undefined;
@@ -307,6 +318,11 @@ export default function IndexLoginForm() {
           </div>
         </div>
       </Form>
+      {passkeys ? (
+        <div className="mt-5">
+          <PasskeySignInButton redirectTo={redirectTo} />
+        </div>
+      ) : null}
       {!disableSSO && (
         <div className="mt-6 text-center">
           <Button variant="link" to="/sso-login">

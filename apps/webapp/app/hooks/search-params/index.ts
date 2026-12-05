@@ -360,7 +360,9 @@ export function destroyCookieValues(
   // Cookie options must match between set and remove operations
   const cookieOptions = {
     sameSite: "lax" as const,
-    secure: process.env.NODE_ENV === "production",
+    // Matches the server's rule: `Secure` only where the page itself is
+    // https, since browsers drop `Secure` cookies on plain http addresses.
+    secure: window.location.protocol === "https:",
   };
 
   // If no filters remain, DELETE the cookie entirely

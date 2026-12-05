@@ -27,3 +27,12 @@ It is built into a self-hosted, all-in-one container image.
   any other page opens (`server/middleware.ts`,
   `app/modules/auth/two-factor.server.ts`). The mobile API refuses their
   tokens unless they passed the code step.
+- **Passkeys.** Members add passkeys under Account > Security and sign in
+  with them from the login page (`app/modules/auth/passkey.server.ts`,
+  `api+/passkeys.ts`, `api+/passkey-login.ts`). Supabase Auth stores and
+  checks them; a passkey sign-in is accepted only when the device checked a
+  fingerprint, face or PIN, and then counts as two-factor. On when the server
+  runs with `PASSKEYS_ENABLED=true`.
+- **Sign-in on plain http addresses.** Cookies carry the `Secure` flag only
+  when `SERVER_URL` is https (`server/secure-cookies.ts`), so a server reached
+  as `http://<local IP>` keeps people signed in.

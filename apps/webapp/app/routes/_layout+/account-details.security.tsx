@@ -1,5 +1,6 @@
 /**
- * Security settings tab: two-factor authentication with an authenticator app.
+ * Security settings tab: two-factor authentication with an authenticator app,
+ * and passkeys when the server offers them (`PasskeysCard`).
  *
  * Turning it on is two steps in one form: "start" creates the factor and
  * shows its QR code, "finish" checks the first code. Finishing upgrades the
@@ -20,7 +21,9 @@ import { Form } from "~/components/custom-form";
 import { ShelfOTP } from "~/components/forms/otp-input";
 import { Button } from "~/components/shared/button";
 import { Card } from "~/components/shared/card";
+import { PasskeysCard } from "~/components/user/passkeys-card";
 import { useDisabled } from "~/hooks/use-disabled";
+import { listPasskeys, passkeysEnabled } from "~/modules/auth/passkey.server";
 import {
   disableTotp,
   finishTotpEnrollment,
@@ -45,8 +48,11 @@ export async function loader({ context, request }: LoaderFunctionArgs) {
       entity: PermissionEntity.userData,
       action: PermissionAction.read,
     });
-    const status = await getTwoFactorStatus(auth.accessToken);
-    return payload({ title: "Security", ...status });
+    const [status, passkeys] = await Promise.all([
+      getTwoFactorStatus(auth.accessToken),
+      passkeysEnabled() ? listPasskeys(auth.accessToken) : null,
+    ]);
+    return payload({ title: "Security", ...status, passkeys });
   } catch (cause) {
     const reason = makeShelfError(cause, { userId: auth.userId });
     throw data(error(reason), { status: reason.status });
@@ -161,7 +167,7 @@ function ScanStep({
 }
 
 export default function SecuritySettings() {
-  const { enabled } = useLoaderData<typeof loader>();
+  const { enabled, passkeys } = useLoaderData<typeof loader>();
   const result = useActionData<typeof action>();
   const disabled = useDisabled();
 
@@ -188,60 +194,63 @@ export default function SecuritySettings() {
   }, [result]);
 
   return (
-    <Card className="my-0">
-      <h3 className="text-text-lg font-semibold text-gray-900">
-        Two-factor authentication
-      </h3>
-      <p className="mt-1 text-sm text-gray-600">
-        After your password or email code, also ask for a code from an
-        authenticator app on your phone.
-      </p>
+    <div className="flex flex-col gap-4">
+      <Card className="my-0">
+        <h3 className="text-text-lg font-semibold text-gray-900">
+          Two-factor authentication
+        </h3>
+        <p className="mt-1 text-sm text-gray-600">
+          After your password or email code, also ask for a code from an
+          authenticator app on your phone.
+        </p>
 
-      <div className="mt-5">
-        {scan ? (
-          <ScanStep
-            factorId={scan.factorId}
-            qrCode={scan.qrCode}
-            secret={scan.secret}
-            errorMessage={errorMessage}
-          />
-        ) : enabled ? (
-          <div className="flex flex-col items-start gap-3">
-            <p className="text-sm font-medium text-success-700">
-              On. You will be asked for a code each time you sign in.
-            </p>
-            <Form
-              method="post"
-              onSubmit={(event) => {
-                if (
-                  !window.confirm(
-                    "Turn off two-factor authentication? Signing in will only need your password or email code."
-                  )
-                ) {
-                  event.preventDefault();
-                }
-              }}
-            >
-              <input type="hidden" name="intent" value="disable" />
-              <Button type="submit" variant="secondary" disabled={disabled}>
-                Turn off
+        <div className="mt-5">
+          {scan ? (
+            <ScanStep
+              factorId={scan.factorId}
+              qrCode={scan.qrCode}
+              secret={scan.secret}
+              errorMessage={errorMessage}
+            />
+          ) : enabled ? (
+            <div className="flex flex-col items-start gap-3">
+              <p className="text-sm font-medium text-success-700">
+                On. You will be asked for a code each time you sign in.
+              </p>
+              <Form
+                method="post"
+                onSubmit={(event) => {
+                  if (
+                    !window.confirm(
+                      "Turn off two-factor authentication? Signing in will only need your password or email code."
+                    )
+                  ) {
+                    event.preventDefault();
+                  }
+                }}
+              >
+                <input type="hidden" name="intent" value="disable" />
+                <Button type="submit" variant="secondary" disabled={disabled}>
+                  Turn off
+                </Button>
+              </Form>
+            </div>
+          ) : (
+            <Form method="post">
+              <input type="hidden" name="intent" value="start" />
+              <Button type="submit" disabled={disabled}>
+                Turn on
               </Button>
             </Form>
-          </div>
-        ) : (
-          <Form method="post">
-            <input type="hidden" name="intent" value="start" />
-            <Button type="submit" disabled={disabled}>
-              Turn on
-            </Button>
-          </Form>
-        )}
-        {errorMessage && !scan ? (
-          <p className="mt-3 text-sm text-error-500" role="alert">
-            {errorMessage}
-          </p>
-        ) : null}
-      </div>
-    </Card>
+          )}
+          {errorMessage && !scan ? (
+            <p className="mt-3 text-sm text-error-500" role="alert">
+              {errorMessage}
+            </p>
+          ) : null}
+        </div>
+      </Card>
+      {passkeys ? <PasskeysCard passkeys={passkeys} /> : null}
+    </div>
   );
 }

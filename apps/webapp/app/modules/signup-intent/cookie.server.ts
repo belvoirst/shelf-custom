@@ -22,7 +22,8 @@
  */
 import { createCookie } from "react-router";
 import { z } from "zod";
-import { NODE_ENV, SESSION_SECRET } from "~/utils/env";
+import { shouldUseSecureCookies } from "@server/secure-cookies";
+import { SESSION_SECRET } from "~/utils/env";
 import { SignupIntentSchema, type SignupIntent } from "./schema";
 
 /**
@@ -49,7 +50,7 @@ export const signupIntentCookie = createCookie(COOKIE_NAME, {
   path: "/",
   httpOnly: true,
   sameSite: "lax",
-  secure: NODE_ENV === "production",
+  secure: shouldUseSecureCookies(),
   secrets: [SESSION_SECRET],
   maxAge: SIGNUP_INTENT_TTL_SECONDS,
 });

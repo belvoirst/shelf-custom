@@ -1,11 +1,12 @@
 import { createCookie } from "react-router";
 import { getRequestCache } from "@server/request-cache.server";
+import { shouldUseSecureCookies } from "@server/secure-cookies";
 import {
   destroyCookie,
   parseCookie,
   serializeCookie,
 } from "~/utils/cookies.server";
-import { NODE_ENV, SESSION_SECRET } from "~/utils/env";
+import { SESSION_SECRET } from "~/utils/env";
 import type { ErrorLabel } from "~/utils/error";
 import { ShelfError } from "~/utils/error";
 
@@ -19,7 +20,7 @@ const selectedOrganizationIdCookie = createCookie("selected-organization-id", {
   path: "/",
   sameSite: "lax",
   secrets: [SESSION_SECRET],
-  secure: NODE_ENV === "production",
+  secure: shouldUseSecureCookies(),
   maxAge: 60 * 60 * 24 * 365, // 1 year
 });
 

@@ -17,9 +17,9 @@
 import QRCode from "qrcode-generator";
 import type { AuthSession } from "@server/session";
 import { db } from "~/database/db.server";
-import { SUPABASE_ANON_PUBLIC, SUPABASE_URL } from "~/utils/env";
 import type { ErrorLabel } from "~/utils/error";
 import { ShelfError } from "~/utils/error";
+import { authRequest, readTokenClaims } from "./auth-api.server";
 import { mapAuthSession } from "./mappers.server";
 
 const label: ErrorLabel = "Auth";
@@ -40,71 +40,26 @@ type GoTrueFactor = {
 };
 
 /**
- * Maps an Auth status onto one ShelfError accepts.
- *
- * @param status - HTTP status from Supabase Auth
- */
-function toShelfStatus(status: number) {
-  if (status === 401 || status === 403 || status === 404 || status === 429) {
-    return status;
-  }
-  return status >= 500 ? 500 : 400;
-}
-
-/**
- * Calls Supabase Auth as the signed-in member.
- *
- * @param path - Path under `/auth/v1`
- * @param accessToken - The member's access token
- * @param init - Method and JSON body
- */
-async function authRequest<T>(
-  path: string,
-  accessToken: string,
-  init: { method: "GET" | "POST" | "DELETE"; body?: unknown }
-): Promise<T> {
-  const response = await fetch(`${SUPABASE_URL}/auth/v1${path}`, {
-    method: init.method,
-    headers: {
-      apikey: SUPABASE_ANON_PUBLIC,
-      Authorization: `Bearer ${accessToken}`,
-      "content-type": "application/json",
-    },
-    body: init.body === undefined ? undefined : JSON.stringify(init.body),
-  });
-  const text = await response.text();
-  const json = text ? (JSON.parse(text) as unknown) : null;
-  if (!response.ok) {
-    const message =
-      (json as { msg?: string; message?: string } | null)?.msg ??
-      (json as { message?: string } | null)?.message ??
-      `Auth request failed (${response.status})`;
-    throw new ShelfError({
-      cause: null,
-      message,
-      label,
-      status: toShelfStatus(response.status),
-      additionalData: { path },
-      shouldBeCaptured: response.status >= 500,
-    });
-  }
-  return json as T;
-}
-
-/**
  * Reads the assurance level (`aal1` or `aal2`) from an access token. The
  * token comes from the signed session cookie, so it is not re-verified here.
  *
  * @param accessToken - The member's access token
  */
 export function getAssuranceLevel(accessToken: string): string | null {
-  try {
-    const part = accessToken.split(".")[1];
-    const json = Buffer.from(part, "base64url").toString("utf8");
-    return (JSON.parse(json) as { aal?: string }).aal ?? null;
-  } catch {
-    return null;
-  }
+  return readTokenClaims(accessToken).aal ?? null;
+}
+
+/**
+ * Whether the session was opened with a passkey. Passkey sign-ins are only
+ * accepted when the device checked a fingerprint, face or PIN (see
+ * `passkey.server.ts`), so they already count as two factors.
+ *
+ * @param accessToken - The member's access token
+ */
+export function signedInWithPasskey(accessToken: string): boolean {
+  return (readTokenClaims(accessToken).amr ?? []).some(
+    (entry) => entry.method === "passkey"
+  );
 }
 
 /**
@@ -140,6 +95,7 @@ function forget(userId: string) {
  */
 export async function needsSecondFactor(auth: AuthSession): Promise<boolean> {
   if (getAssuranceLevel(auth.accessToken) === "aal2") return false;
+  if (signedInWithPasskey(auth.accessToken)) return false;
   return hasVerifiedTotp(auth.userId);
 }
 
@@ -149,11 +105,10 @@ export async function needsSecondFactor(auth: AuthSession): Promise<boolean> {
  * @param accessToken - The member's access token
  */
 async function listTotpFactors(accessToken: string) {
-  const user = await authRequest<{ factors?: GoTrueFactor[] | null }>(
-    "/user",
+  const user = await authRequest<{ factors?: GoTrueFactor[] | null }>("/user", {
+    method: "GET",
     accessToken,
-    { method: "GET" }
-  );
+  });
   return (user.factors ?? []).filter((f) => f.factor_type === "totp");
 }
 
@@ -205,16 +160,18 @@ export async function startTotpEnrollment(auth: AuthSession, issuer: string) {
     });
   }
   for (const factor of factors) {
-    await authRequest(`/factors/${factor.id}`, auth.accessToken, {
+    await authRequest(`/factors/${factor.id}`, {
       method: "DELETE",
+      accessToken: auth.accessToken,
     });
   }
 
   const created = await authRequest<{
     id: string;
     totp: { qr_code: string; secret: string; uri: string };
-  }>("/factors", auth.accessToken, {
+  }>("/factors", {
     method: "POST",
+    accessToken: auth.accessToken,
     body: {
       factor_type: "totp",
       friendly_name: FACTOR_NAME,
@@ -240,14 +197,16 @@ export async function startTotpEnrollment(auth: AuthSession, issuer: string) {
 async function verifyCode(auth: AuthSession, factorId: string, code: string) {
   const challenge = await authRequest<{ id: string }>(
     `/factors/${factorId}/challenge`,
-    auth.accessToken,
-    { method: "POST", body: {} }
+    { method: "POST", body: {}, accessToken: auth.accessToken }
   );
   try {
     const session = await authRequest<Parameters<typeof mapAuthSession>[0]>(
       `/factors/${factorId}/verify`,
-      auth.accessToken,
-      { method: "POST", body: { challenge_id: challenge.id, code } }
+      {
+        method: "POST",
+        body: { challenge_id: challenge.id, code },
+        accessToken: auth.accessToken,
+      }
     );
     forget(auth.userId);
     return mapAuthSession(session);
@@ -309,15 +268,17 @@ export async function disableTotp(auth: AuthSession) {
   if (getAssuranceLevel(auth.accessToken) !== "aal2") {
     throw new ShelfError({
       cause: null,
-      message: "Sign in with your authenticator code first.",
+      message:
+        "To turn this off, log out and sign in again with your password and authenticator code.",
       label,
       status: 403,
       shouldBeCaptured: false,
     });
   }
   for (const factor of await listTotpFactors(auth.accessToken)) {
-    await authRequest(`/factors/${factor.id}`, auth.accessToken, {
+    await authRequest(`/factors/${factor.id}`, {
       method: "DELETE",
+      accessToken: auth.accessToken,
     });
   }
   forget(auth.userId);

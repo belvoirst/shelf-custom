@@ -2,6 +2,7 @@ import type { AssetIndexSettings } from "@prisma/client";
 import { createCookie } from "react-router"; // or cloudflare/deno
 
 import type { Cookie } from "react-router";
+import { shouldUseSecureCookies } from "@server/secure-cookies";
 import type { AllowedPathname } from "~/hooks/search-params";
 import {
   ADVANCED_ASSET_FILTER_COOKIE_SUFFIX,
@@ -85,7 +86,7 @@ export const mobilePkceChallengeCookie = createCookie("mobile_pkce_challenge", {
   path: "/",
   httpOnly: true,
   sameSite: "lax",
-  secure: process.env.NODE_ENV === "production",
+  secure: shouldUseSecureCookies(),
   maxAge: 60 * 10, // 10 min — must outlive the IdP login + the redirect chain
 });
 
@@ -109,7 +110,7 @@ export const ssoCodeVerifierCookie = createCookie("sso_code_verifier", {
   path: "/oauth",
   httpOnly: true,
   sameSite: "lax",
-  secure: process.env.NODE_ENV === "production",
+  secure: shouldUseSecureCookies(),
   maxAge: 60 * 10, // must outlive the IdP login and the redirect chain
 });
 
@@ -217,7 +218,7 @@ export async function initializePerPageCookieOnLayout(request: Request) {
  */
 const FILTER_COOKIE_OPTIONS = {
   sameSite: "lax",
-  secure: process.env.NODE_ENV === "production",
+  secure: shouldUseSecureCookies(),
   maxAge: 60 * 60 * 24 * 365, // 1 year
 } as const;
 

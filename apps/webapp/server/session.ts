@@ -1,5 +1,6 @@
 import { createCookieSessionStorage } from "react-router";
 import { env } from "~/utils/env";
+import { shouldUseSecureCookies } from "./secure-cookies";
 
 export type AuthSession = {
   accessToken: string;
@@ -27,7 +28,7 @@ export function createSessionStorage() {
       path: "/",
       sameSite: "lax",
       secrets: [env.SESSION_SECRET],
-      secure: env.NODE_ENV === "production",
+      secure: shouldUseSecureCookies(),
     },
   });
 }

@@ -289,6 +289,7 @@ export default createHonoServer<ServerEnv>({
           // them unauthenticated to verify the Companion app's domain claim.
           "/.well-known/apple-app-site-association",
           "/.well-known/assetlinks.json",
+          "/api/passkey-login",
           "/api/public-stats",
           "/api/oss-friends",
           "/api/stripe-webhook",

@@ -13,6 +13,7 @@
  */
 import { createCookie } from "react-router";
 import { z } from "zod";
+import { shouldUseSecureCookies } from "@server/secure-cookies";
 
 const lastTemplateSchema = z.object({
   userId: z.string(),
@@ -25,7 +26,7 @@ function lastTemplateCookie(organizationId: string) {
     path: "/api/bookings",
     httpOnly: true,
     sameSite: "lax",
-    secure: process.env.NODE_ENV === "production",
+    secure: shouldUseSecureCookies(),
     maxAge: 60 * 60 * 24 * 365,
   });
 }
