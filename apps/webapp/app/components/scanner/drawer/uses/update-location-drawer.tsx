@@ -1,6 +1,6 @@
-import { useState } from "react";
+import { useEffect, useId, useState } from "react";
 import type { CSSProperties } from "react";
-import { useAtomValue, useSetAtom } from "jotai";
+import { useAtom, useAtomValue, useSetAtom } from "jotai";
 import { CircleX } from "lucide-react";
 import { useZorm } from "react-zorm";
 import {
@@ -11,6 +11,7 @@ import {
   removeScannedItemsByAssetIdAtom,
   scannedItemIdsAtom,
 } from "~/atoms/qr-scanner";
+import { scanUnitMovesAtom } from "~/atoms/scan-unit-moves";
 import { BulkLocationUpdateSchema } from "~/components/assets/bulk-location-update-dialog";
 import { Form } from "~/components/custom-form";
 import { CheckmarkIcon } from "~/components/icons/library";
@@ -29,7 +30,7 @@ import { Spinner } from "~/components/shared/spinner";
 import type { BulkPartStatuses } from "~/hooks/use-bulk-save-settle";
 import { useBulkSaveSettle } from "~/hooks/use-bulk-save-settle";
 import { useDisabled } from "~/hooks/use-disabled";
-import { getPrimaryLocation } from "~/modules/asset/utils";
+import { getPrimaryLocation, isQuantityTracked } from "~/modules/asset/utils";
 import type {
   AssetFromQr,
   KitFromQr,
@@ -53,6 +54,8 @@ import {
   TextLoader,
 } from "../generic-item-row";
 import { buildUpdateLocationBlockers } from "./location-scan-blockers";
+import type { UnitMove } from "./unit-moves";
+import { resolveUnitMove, unitSourcesOf } from "./unit-moves";
 import type { LocationState } from "./update-location-result";
 import { sendLocationParts } from "./update-location-result";
 
@@ -76,9 +79,29 @@ export default function UpdateLocationDrawer({
   const removeItem = useSetAtom(removeScannedItemAtom);
   const removeItemsFromList = useSetAtom(removeMultipleScannedItemsAtom);
   const removeAssetsFromList = useSetAtom(removeScannedItemsByAssetIdAtom);
+  const [unitMoves, setUnitMoves] = useAtom(scanUnitMovesAtom);
+
+  // A pick belongs to the row it was made on. Once the row leaves the list
+  // (saved, removed or cleared) its pick goes too, so scanning the asset
+  // again starts from where its units are now.
+  useEffect(() => {
+    const listed = new Set(
+      Object.values(items).flatMap((item) =>
+        item?.type === "asset" && item.data ? [item.data.id] : []
+      )
+    );
+    const stale = Object.keys(unitMoves).filter((id) => !listed.has(id));
+    if (stale.length === 0) return;
+    setUnitMoves((current) => {
+      const next = { ...current };
+      for (const id of stale) delete next[id];
+      return next;
+    });
+  }, [items, unitMoves, setUnitMoves]);
 
   const { blockerConfigs } = buildUpdateLocationBlockers({
     items,
+    unitMoves,
     removeAssetsFromList,
     removeItemsFromList,
   });
@@ -100,7 +123,15 @@ export default function UpdateLocationDrawer({
       )}
       renderItem={(data) => {
         if (item?.type === "asset") {
-          return <AssetRow asset={data as AssetFromQr} />;
+          const asset = data as AssetFromQr;
+          return (
+            <div className="flex flex-col gap-2">
+              <AssetRow asset={asset} />
+              {isQuantityTracked(asset) && !asset.archivedAt ? (
+                <UnitMoveFields asset={asset} />
+              ) : null}
+            </div>
+          );
         } else if (item?.type === "kit") {
           return <KitRow kit={data as KitFromQr} />;
         }
@@ -135,8 +166,34 @@ const PENDING_LOCATION_SAVE: LocationSave = {
   parts: { assets: "processing", kits: "processing" },
 };
 
+/**
+ * Splits the scanned asset ids into whole-asset ids and unit moves: a
+ * quantity-tracked asset moves a number of units (see `unit-moves.ts`), every
+ * other asset moves as a whole.
+ */
+function splitAssetMoves(
+  assetIds: string[],
+  quantityAssets: Map<string, AssetFromQr>,
+  unitMoves: Record<string, { from: string; quantity: number }>
+): { wholeAssetIds: string[]; moves: UnitMove[] } {
+  const wholeAssetIds: string[] = [];
+  const moves: UnitMove[] = [];
+  for (const id of assetIds) {
+    const asset = quantityAssets.get(id);
+    if (!asset) {
+      wholeAssetIds.push(id);
+      continue;
+    }
+    const move = resolveUnitMove(asset, unitMoves[id]);
+    if (move) moves.push(move);
+  }
+  return { wholeAssetIds, moves };
+}
+
 function AddToLocationForm({ disableSubmit }: { disableSubmit: boolean }) {
   const { assetIds, idsTotalCount, kitIds } = useAtomValue(scannedItemIdsAtom);
+  const items = useAtomValue(scannedItemsAtom);
+  const unitMoves = useAtomValue(scanUnitMovesAtom);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [save, setSave] = useState<LocationSave>(PENDING_LOCATION_SAVE);
   const disabled = useDisabled();
@@ -180,22 +237,56 @@ function AddToLocationForm({ disableSubmit }: { disableSubmit: boolean }) {
           await fetch(path, { method: "POST", body })
         );
 
+      // Quantity-tracked rows move units through their own request; the rest
+      // move as whole assets. Both belong to the assets part of the save.
+      const quantityAssets = new Map<string, AssetFromQr>();
+      for (const item of Object.values(items)) {
+        if (item?.type === "asset" && item.data) {
+          const asset = item.data as AssetFromQr;
+          if (isQuantityTracked(asset)) quantityAssets.set(asset.id, asset);
+        }
+      }
+      const { wholeAssetIds, moves } = splitAssetMoves(
+        assetIds,
+        quantityAssets,
+        unitMoves
+      );
+
       try {
         const saved = await sendLocationParts({
           sendAssets: assetIds.length
-            ? () =>
-                sendPart(
-                  "/api/assets/bulk-update-location",
-                  // `refuse`: the blocker list already keeps quantity-tracked
-                  // assets out, and the server holds the same line, so a list
-                  // that slips one through fails rather than saving the rest
-                  // under a success message.
+            ? async () => {
+                // Whole assets first: if they are refused, no units have
+                // moved, so the list can be sent again as it is.
+                if (wholeAssetIds.length) {
+                  const answer = await sendPart(
+                    "/api/assets/bulk-update-location",
+                    // `refuse`: quantity-tracked assets are sent as unit
+                    // moves below, so one reaching this request is a list
+                    // the drawer misread, and it fails rather than saving
+                    // the rest under a success message.
+                    objectToFormData({
+                      assetIds: wholeAssetIds,
+                      newLocationId,
+                      quantityTracked: "refuse",
+                    })
+                  );
+                  if (answer.error || moves.length === 0) return answer;
+                }
+                return sendPart(
+                  "/api/assets/scan-move-units",
                   objectToFormData({
-                    assetIds,
-                    newLocationId,
-                    quantityTracked: "refuse",
+                    toLocationId: newLocationId,
+                    moves: JSON.stringify(
+                      moves.map(({ assetId, from, quantity }) => ({
+                        assetId,
+                        from,
+                        quantity,
+                      }))
+                    ),
                   })
-                )
+                );
+              }
             : null,
           sendKits: kitIds.length
             ? () =>
@@ -296,6 +387,67 @@ function AddToLocationForm({ disableSubmit }: { disableSubmit: boolean }) {
         </div>
       </Form>
     </>
+  );
+}
+
+/**
+ * Where a quantity-tracked row's units come from and how many move. Starts
+ * on the place holding the most units, with every unit there.
+ */
+function UnitMoveFields({ asset }: { asset: AssetFromQr }) {
+  const [unitMoves, setUnitMoves] = useAtom(scanUnitMovesAtom);
+  const fieldId = useId();
+  const sources = unitSourcesOf(asset);
+  const move = resolveUnitMove(asset, unitMoves[asset.id]);
+
+  if (!move) return null;
+
+  const setChoice = (from: string, quantity: number) =>
+    setUnitMoves((current) => ({ ...current, [asset.id]: { from, quantity } }));
+
+  return (
+    <div className="flex flex-wrap items-end gap-2 text-[12px] text-gray-700">
+      <label className="flex flex-col gap-1" htmlFor={`${fieldId}-from`}>
+        Move units from
+        <select
+          id={`${fieldId}-from`}
+          className="rounded-md border border-gray-300 bg-white px-2 py-1 text-[14px] text-gray-900"
+          value={move.from}
+          onChange={(event) => {
+            const source = sources.find((s) => s.id === event.target.value);
+            if (source) setChoice(source.id, source.units);
+          }}
+        >
+          {sources.map((source) => (
+            <option key={source.id} value={source.id}>
+              {`${source.name} (${source.units})`}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label className="flex flex-col gap-1" htmlFor={`${fieldId}-count`}>
+        How many
+        <input
+          id={`${fieldId}-count`}
+          type="number"
+          inputMode="numeric"
+          min={1}
+          max={move.available}
+          step={1}
+          className="w-24 rounded-md border border-gray-300 bg-white px-2 py-1 text-[14px] text-gray-900"
+          value={Number.isNaN(move.quantity) ? "" : move.quantity}
+          onChange={(event) =>
+            setChoice(
+              move.from,
+              event.target.value.trim() === ""
+                ? Number.NaN
+                : Number(event.target.value)
+            )
+          }
+        />
+      </label>
+      <span className="pb-1">of {move.available}</span>
+    </div>
   );
 }
 

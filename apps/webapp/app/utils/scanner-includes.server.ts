@@ -101,6 +101,11 @@ export const ASSET_INCLUDE = {
   assetLocations: {
     select: {
       location: { select: { id: true, name: true } },
+      // Units per placement, and whether a kit holds it: the update-location
+      // drawer offers a quantity-tracked asset's manual placements as the
+      // places its units can be moved from.
+      quantity: true,
+      assetKitId: true,
     },
   },
   assetKits: {

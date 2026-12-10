@@ -9,7 +9,7 @@
 
 .react-tags.is-disabled {
   opacity: 0.75;
-  background-color: #eaeef2;
+  @apply bg-gray-100;
   /* Prevent any clicking on the component */
   pointer-events: none;
   cursor: not-allowed;
@@ -112,8 +112,8 @@
   right: -2px;
   max-height: 12.5rem;
   overflow-y: auto;
-  background: #ffffff;
-  border: 1px solid #afb8c1;
+  /* Theme colours, so the list follows light and dark mode */
+  @apply border border-gray-300 bg-white text-gray-900;
   border-radius: 4px;
   box-shadow:
     rgba(0, 0, 0, 0.1) 0 10px 15px -4px,
@@ -148,5 +148,7 @@
 }
 
 .react-tags__listbox-option-highlight {
+  /* The match marker stays yellow in both themes, so its text stays dark */
   background-color: #ffff33;
+  color: #101828;
 }

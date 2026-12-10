@@ -36,3 +36,17 @@ It is built into a self-hosted, all-in-one container image.
 - **Sign-in on plain http addresses.** Cookies carry the `Secure` flag only
   when `SERVER_URL` is https (`server/secure-cookies.ts`), so a server reached
   as `http://<local IP>` keeps people signed in.
+- **Embedding in an iframe.** `FRAME_ANCESTORS` lists the sites allowed to
+  show the app in a frame (`server/security-headers.ts`). When set, an
+  enforcing `Content-Security-Policy: frame-ancestors` replaces
+  `X-Frame-Options: DENY`; when empty, every frame stays blocked.
+- **Scanner on phones.** The Scanner / Camera switch shows on every screen
+  size, so a Bluetooth or USB barcode scanner works on a phone
+  (`app/components/scanner/code-scanner.tsx`). Tabs use the theme's grey
+  scale, so the selected tab stays readable in dark mode.
+- **Moving quantity-tracked assets from the scanner.** In "Update location",
+  each quantity-tracked row picks where its units come from and how many move
+  (`drawer/uses/unit-moves.ts`). The save moves them through
+  `api+/assets.scan-move-units.ts` and
+  `app/modules/asset/scan-unit-moves.server.ts`, which check every move first
+  and then use the asset page's own move services.

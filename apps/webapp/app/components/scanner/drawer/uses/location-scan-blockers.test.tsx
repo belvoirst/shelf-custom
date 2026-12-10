@@ -18,6 +18,7 @@ import {
   buildUpdateLocationBlockers,
 } from "./location-scan-blockers";
 import type { ScanBlockers } from "./scan-blocker-helpers";
+import type { UnitMoveChoice } from "./unit-moves";
 
 /** Every blocker the add-to-location drawer declares, in order. */
 const EXPECTED_ADD_IDS = [
@@ -30,7 +31,8 @@ const EXPECTED_ADD_IDS = [
 /** Every blocker the update-location drawer declares, in order. */
 const EXPECTED_UPDATE_IDS = [
   "assets-archived",
-  "assets-quantity-tracked",
+  "units-nothing-to-move",
+  "units-invalid-count",
   "invalid-codes",
 ];
 
@@ -84,10 +86,33 @@ function buildAdd(
   };
 }
 
-/** Builds the update-location list. */
-function buildUpdate(items: ScanListItems) {
+/** Builds the update-location list, with the operator's unit move picks. */
+function buildUpdate(
+  items: ScanListItems,
+  unitMoves: Record<string, UnitMoveChoice> = {}
+) {
   const spies = removers();
-  return { ...buildUpdateLocationBlockers({ items, ...spies }), ...spies };
+  return {
+    ...buildUpdateLocationBlockers({ items, unitMoves, ...spies }),
+    ...spies,
+  };
+}
+
+/** A quantity-tracked asset of 30 units: 20 in the store, 10 unplaced. */
+function poolItem(id: string, extra: Partial<AssetFromQr> = {}) {
+  return assetItem({
+    id,
+    type: "QUANTITY_TRACKED",
+    quantity: 30,
+    assetLocations: [
+      {
+        quantity: 20,
+        assetKitId: null,
+        location: { id: "store", name: "Store" },
+      },
+    ],
+    ...extra,
+  } as Partial<AssetFromQr> & { id: string });
 }
 
 /** Ids of the blockers currently firing. */
@@ -180,19 +205,45 @@ describe("buildUpdateLocationBlockers", () => {
     expect(removedBy(built.removeAssetsFromList)).toEqual(["a1"]);
   });
 
-  it("assets-quantity-tracked: a quantity-tracked asset, which this drawer cannot place", () => {
-    // The drawer has no unit count per row and the bulk service moves whole
-    // assets only, so a quantity-tracked row left in the list would be
-    // skipped while the save reports success.
+  it("a quantity-tracked asset with units to move raises nothing", () => {
+    expect(
+      activeIds(
+        buildUpdate(
+          { qr1: poolItem("pool-1"), qr2: assetItem({ id: "a2" }) },
+          { "pool-1": { from: "unplaced", quantity: 10 } }
+        )
+      )
+    ).toEqual([]);
+  });
+
+  it("units-nothing-to-move: an asset with no units", () => {
+    // With no source to take units from, the row would move nothing under a
+    // success message.
     const built = buildUpdate({
-      qr1: assetItem({ id: "pool-1", type: "QUANTITY_TRACKED" }),
-      qr2: assetItem({ id: "a2" }),
+      qr1: poolItem("pool-1", {
+        quantity: 0,
+        assetLocations: [],
+      } as Partial<AssetFromQr>),
     });
-    expect(activeIds(built)).toEqual(["assets-quantity-tracked"]);
+    expect(activeIds(built)).toEqual(["units-nothing-to-move"]);
     built.blockerConfigs
-      .find((b) => b.id === "assets-quantity-tracked")
+      .find((b) => b.id === "units-nothing-to-move")
       ?.onResolve();
     expect(removedBy(built.removeAssetsFromList)).toEqual(["pool-1"]);
+  });
+
+  it("units-invalid-count: a blank, zero, fractional or too large count", () => {
+    for (const quantity of [Number.NaN, 0, 2.5, 21]) {
+      const built = buildUpdate(
+        { qr1: poolItem("pool-1") },
+        { "pool-1": { from: "store", quantity } }
+      );
+      expect(activeIds(built)).toEqual(["units-invalid-count"]);
+      built.blockerConfigs
+        .find((b) => b.id === "units-invalid-count")
+        ?.onResolve();
+      expect(removedBy(built.removeAssetsFromList)).toEqual(["pool-1"]);
+    }
   });
 
   it("an archived quantity-tracked asset raises only the archived blocker", () => {

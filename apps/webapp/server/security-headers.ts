@@ -30,6 +30,14 @@
  *   nonces, which are not yet wired into `entry.server.tsx`, so enforcing mode
  *   would break React Router's inline hydration scripts. `X-Frame-Options:
  *   DENY` provides the actual (enforced) clickjacking protection meanwhile.
+ * - `FRAME_ANCESTORS` lists the sites allowed to show the app in an iframe
+ *   (see {@link parseFrameAncestors}). When it is set, an enforcing
+ *   `Content-Security-Policy: frame-ancestors 'self' <sites>` replaces both
+ *   `X-Frame-Options` (which cannot name sites) and the report-only policy.
+ *   The embedding site must be same-site with the app (for example
+ *   `example.org` embedding `assets.example.org`): the session cookie is
+ *   `SameSite=Lax`, so a cross-site frame shows the login page and never stays
+ *   signed in.
  * - `Permissions-Policy` denies sensitive features the app doesn't use but
  *   explicitly allows `camera=(self)` (the QR/barcode scanner —
  *   `~/components/scanner/code-scanner`) and `geolocation=(self)` (GPS
@@ -76,6 +84,32 @@ export const PERMISSIONS_POLICY = [
  */
 export const CONTENT_SECURITY_POLICY_REPORT_ONLY = "frame-ancestors 'none'";
 
+/**
+ * One `frame-ancestors` source: a scheme, then a host whose first label may be
+ * `*`, then an optional port. Nothing else (no paths, quotes or keywords), so a
+ * typo cannot widen the policy or break the header.
+ */
+const FRAME_ANCESTOR_SOURCE =
+  /^https?:\/\/(\*\.)?[a-z0-9-]+(\.[a-z0-9-]+)*(:\d{1,5})?$/;
+
+/**
+ * Reads the `FRAME_ANCESTORS` setting: the sites allowed to embed the app,
+ * separated by spaces or commas, for example
+ * `https://example.org https://*.example.org`.
+ *
+ * Entries are lowercased and a trailing `/` is dropped; entries that are not a
+ * plain `scheme://host[:port]` are ignored.
+ *
+ * @param value - raw setting, if any
+ * @returns the allowed sources, empty when framing stays fully blocked
+ */
+export function parseFrameAncestors(value: string | undefined): string[] {
+  return (value ?? "")
+    .split(/[\s,]+/)
+    .map((entry) => entry.trim().toLowerCase().replace(/\/$/, ""))
+    .filter((entry) => FRAME_ANCESTOR_SOURCE.test(entry));
+}
+
 /** HSTS: 2 years, include subdomains. `preload` intentionally deferred. */
 export const STRICT_TRANSPORT_SECURITY = "max-age=63072000; includeSubDomains";
 
@@ -86,23 +120,35 @@ export const STRICT_TRANSPORT_SECURITY = "max-age=63072000; includeSubDomains";
  *   (derived from `x-forwarded-proto`).
  * @param opts.isCanonicalHost - whether the request targeted the canonical app
  *   host (the host of `SERVER_URL`).
+ * @param opts.frameAncestors - sites allowed to embed the app (from
+ *   {@link parseFrameAncestors}); empty or absent blocks every frame.
  * @returns header name → value pairs to set on the response. HSTS is included
  *   only when the request is BOTH HTTPS and for the canonical app host.
  */
 export function buildSecurityHeaders({
   isHttps,
   isCanonicalHost,
+  frameAncestors = [],
 }: {
   isHttps: boolean;
   isCanonicalHost: boolean;
+  frameAncestors?: string[];
 }): Record<string, string> {
   const headers: Record<string, string> = {
-    "X-Frame-Options": "DENY",
     "X-Content-Type-Options": "nosniff",
     "Referrer-Policy": "strict-origin-when-cross-origin",
     "Permissions-Policy": PERMISSIONS_POLICY,
-    "Content-Security-Policy-Report-Only": CONTENT_SECURITY_POLICY_REPORT_ONLY,
   };
+
+  if (frameAncestors.length > 0) {
+    headers[
+      "Content-Security-Policy"
+    ] = `frame-ancestors 'self' ${frameAncestors.join(" ")}`;
+  } else {
+    headers["X-Frame-Options"] = "DENY";
+    headers["Content-Security-Policy-Report-Only"] =
+      CONTENT_SECURITY_POLICY_REPORT_ONLY;
+  }
 
   // Assert HSTS only for the canonical app host over HTTPS. The same server
   // also answers for the URL-shortener host (and raw platform hosts / http
@@ -156,12 +202,14 @@ export function hostFromUrl(url: string | undefined): string | null {
  * (rather than append/default) ensures our baseline always wins.
  *
  * The canonical app host is resolved once from `SERVER_URL` (fixed at boot) and
- * used to scope HSTS — see {@link buildSecurityHeaders}.
+ * used to scope HSTS, and the allowed embedding sites once from
+ * `FRAME_ANCESTORS`. See {@link buildSecurityHeaders}.
  *
  * @returns a Hono middleware handler
  */
 export function securityHeaders() {
   const canonicalHost = hostFromUrl(process.env.SERVER_URL);
+  const frameAncestors = parseFrameAncestors(process.env.FRAME_ANCESTORS);
 
   return createMiddleware(async (c, next) => {
     await next();
@@ -175,6 +223,7 @@ export function securityHeaders() {
     const headers = buildSecurityHeaders({
       isHttps: isHttpsRequest(c.req.header("x-forwarded-proto")),
       isCanonicalHost: canonicalHost !== null && requestHost === canonicalHost,
+      frameAncestors,
     });
 
     for (const [name, value] of Object.entries(headers)) {

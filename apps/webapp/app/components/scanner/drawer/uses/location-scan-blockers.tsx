@@ -30,11 +30,19 @@ import {
   qrIdsForKitIds,
 } from "./scan-blocker-helpers";
 import type { ScanBlockerRemovers, ScanBlockers } from "./scan-blocker-helpers";
+import type { UnitMoveChoice } from "./unit-moves";
+import { hasValidUnitCount, resolveUnitMove } from "./unit-moves";
 
 /** What the update-location drawer hands its builder. */
 export type UpdateLocationBlockerArgs = ScanBlockerRemovers & {
   /** The scanned rows, keyed by the code that resolved them. */
   items: ScanListItems;
+};
+
+/** The update-location drawer also knows each quantity row's unit move. */
+export type UpdateLocationWithUnitsBlockerArgs = UpdateLocationBlockerArgs & {
+  /** The operator's picks for quantity-tracked rows, keyed by asset id. */
+  unitMoves: Record<string, UnitMoveChoice>;
 };
 
 /** The add-to-location drawer also knows what the location already holds. */
@@ -119,23 +127,36 @@ export function buildAddToLocationBlockers({
  * Blockers for the drawer that moves scanned assets and kits to a location
  * picked in the drawer.
  *
- * A quantity-tracked asset is blocked: it is placed per location with a unit
- * count, this drawer has no count per row, and the bulk service moves whole
- * assets only. Left in the list it would be skipped while the save reports
- * success. An archived one raises only `assets-archived`.
+ * A quantity-tracked row moves a number of units from one source (see
+ * `unit-moves.ts`). Two states stop it:
+ * - `units-nothing-to-move`: the asset has no units, placed or not;
+ * - `units-invalid-count`: the count is not a whole number from 1 to the
+ *   units at its source.
+ * An archived one raises only `assets-archived`.
  *
- * @param args - The scanned rows and the removers
+ * @param args - The scanned rows, the unit move picks and the removers
  * @returns The blocker configs, in display order
  */
 export function buildUpdateLocationBlockers({
   items,
+  unitMoves,
   removeAssetsFromList,
   removeItemsFromList,
-}: UpdateLocationBlockerArgs): ScanBlockers {
+}: UpdateLocationWithUnitsBlockerArgs): ScanBlockers {
   const assets = assetsOf(items);
-  const quantityTrackedIds = assets
-    .filter((asset) => !asset.archivedAt && isQuantityTracked(asset))
-    .map((asset) => asset.id);
+  const quantityRows = assets.filter(
+    (asset) => !asset.archivedAt && isQuantityTracked(asset)
+  );
+  const nothingToMoveIds: string[] = [];
+  const invalidCountIds: string[] = [];
+  for (const asset of quantityRows) {
+    const move = resolveUnitMove(asset, unitMoves[asset.id]);
+    if (!move) {
+      nothingToMoveIds.push(asset.id);
+    } else if (!hasValidUnitCount(move)) {
+      invalidCountIds.push(asset.id);
+    }
+  }
 
   const blockerConfigs: BlockerConfig[] = [
     archivedAssetsBlocker(
@@ -144,18 +165,36 @@ export function buildUpdateLocationBlockers({
       ARCHIVED_DESCRIPTION
     ),
     {
-      id: "assets-quantity-tracked",
-      condition: quantityTrackedIds.length > 0,
-      count: quantityTrackedIds.length,
+      id: "units-nothing-to-move",
+      condition: nothingToMoveIds.length > 0,
+      count: nothingToMoveIds.length,
       message: (count: number) => (
         <>
-          <strong>{`${count} asset${count > 1 ? "s are" : " is"}`}</strong>{" "}
-          quantity-tracked.
+          <strong>{`${count} quantity-tracked asset${
+            count > 1 ? "s have" : " has"
+          }`}</strong>{" "}
+          no units to move.
         </>
       ),
       description:
-        "Quantity-tracked assets are placed per location with a unit count. Set their placements on the asset page.",
-      onResolve: () => removeAssetsFromList(quantityTrackedIds),
+        "Set how many units the asset has on its page, or remove it from the list.",
+      onResolve: () => removeAssetsFromList(nothingToMoveIds),
+    },
+    {
+      id: "units-invalid-count",
+      condition: invalidCountIds.length > 0,
+      count: invalidCountIds.length,
+      message: (count: number) => (
+        <>
+          <strong>{`${count} quantity-tracked asset${
+            count > 1 ? "s need" : " needs"
+          }`}</strong>{" "}
+          a number of units to move.
+        </>
+      ),
+      description:
+        "Enter a whole number from 1 to the units at the chosen place, or remove the row.",
+      onResolve: () => removeAssetsFromList(invalidCountIds),
     },
     invalidCodesBlocker(errorQrIdsOf(items), removeItemsFromList),
   ];

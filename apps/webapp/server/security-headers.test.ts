@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
   buildSecurityHeaders,
   hostFromUrl,
+  parseFrameAncestors,
   securityHeaders,
   CONTENT_SECURITY_POLICY_REPORT_ONLY,
   PERMISSIONS_POLICY,
@@ -56,6 +57,49 @@ describe("buildSecurityHeaders", () => {
     expect(CONTENT_SECURITY_POLICY_REPORT_ONLY).toContain(
       "frame-ancestors 'none'"
     );
+  });
+});
+
+describe("frame embedding", () => {
+  it("allows the listed sites with an enforcing policy instead of DENY", () => {
+    const headers = buildSecurityHeaders({
+      isHttps: true,
+      isCanonicalHost: true,
+      frameAncestors: ["https://example.org", "https://*.example.org"],
+    });
+
+    expect(headers["Content-Security-Policy"]).toBe(
+      "frame-ancestors 'self' https://example.org https://*.example.org"
+    );
+    expect(headers["X-Frame-Options"]).toBeUndefined();
+    expect(headers["Content-Security-Policy-Report-Only"]).toBeUndefined();
+  });
+
+  it("keeps every frame blocked when no site is listed", () => {
+    const headers = buildSecurityHeaders({
+      isHttps: true,
+      isCanonicalHost: true,
+      frameAncestors: [],
+    });
+
+    expect(headers["X-Frame-Options"]).toBe("DENY");
+    expect(headers["Content-Security-Policy"]).toBeUndefined();
+  });
+
+  it("reads sites separated by spaces or commas and drops anything else", () => {
+    expect(
+      parseFrameAncestors(
+        " https://Example.org/, https://*.example.org  http://192.168.1.5:3000 "
+      )
+    ).toEqual([
+      "https://example.org",
+      "https://*.example.org",
+      "http://192.168.1.5:3000",
+    ]);
+    expect(
+      parseFrameAncestors("* 'none' https://a.com/path; script-src https:")
+    ).toEqual([]);
+    expect(parseFrameAncestors(undefined)).toEqual([]);
   });
 });
 

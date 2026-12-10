@@ -273,19 +273,34 @@ export const CodeScanner = ({
               </div>
             </div>
 
-            {/* We only show option to switch to scanner on big screens and when not forced to a specific mode */}
-            {isMd && !forceMode && (
+            {/* The Scanner tab takes codes from a handheld barcode scanner (USB or
+                Bluetooth, which types like a keyboard), so it is offered on every
+                screen size unless a mode is forced. */}
+            {!forceMode && (
               <div>
                 <Tabs
                   value={mode}
                   onValueChange={(mode) => handleModeChange(mode as Mode)}
                 >
                   <TabsList>
-                    <TabsTrigger value="scanner" disabled={isLoading || paused}>
-                      <ScanQrCode className="mr-2 size-5" /> Scanner
+                    {/* Icon-only below md, where the action switcher needs the room */}
+                    <TabsTrigger
+                      value="scanner"
+                      disabled={isLoading || paused}
+                      aria-label="Scanner"
+                      className="min-w-[44px] md:min-w-[100px]"
+                    >
+                      <ScanQrCode className="size-5 md:mr-2" />
+                      <span className="hidden md:inline">Scanner</span>
                     </TabsTrigger>
-                    <TabsTrigger value="camera" disabled={isLoading || paused}>
-                      <CameraIcon className="mr-2 size-5" /> Camera
+                    <TabsTrigger
+                      value="camera"
+                      disabled={isLoading || paused}
+                      aria-label="Camera"
+                      className="min-w-[44px] md:min-w-[100px]"
+                    >
+                      <CameraIcon className="size-5 md:mr-2" />
+                      <span className="hidden md:inline">Camera</span>
                     </TabsTrigger>
                   </TabsList>
                   {/* Empty TabsContent elements required for ARIA compliance.
