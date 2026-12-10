@@ -22,6 +22,7 @@ import {
   refreshAccessToken,
   validateSession,
 } from "~/modules/auth/service.server";
+import { needsSecondFactor } from "~/modules/auth/two-factor.server";
 import { protect, refreshSession } from "./middleware";
 import { authSessionKey } from "./session";
 
@@ -39,6 +40,12 @@ vi.mock("remix-hono/session", () => ({ getSession: () => session }));
 vi.mock("~/modules/auth/service.server", () => ({
   validateSession: vi.fn(),
   refreshAccessToken: vi.fn(),
+}));
+
+// why: needsSecondFactor reads the member's authenticator factors from
+// Postgres; each case says whether the member still owes a code
+vi.mock("~/modules/auth/two-factor.server", () => ({
+  needsSecondFactor: vi.fn(),
 }));
 
 /** The refresh and protect middlewares, in server order, in front of a page that answers 200. */
@@ -60,6 +67,8 @@ describe("protect: sending a signed-out request to login", () => {
   beforeEach(() => {
     // Reset, not clear: some cases give the session stub an implementation
     vi.resetAllMocks();
+    // A member with no authenticator app, unless a case says otherwise
+    vi.mocked(needsSecondFactor).mockResolvedValue(false);
   });
 
   describe("when the session was revoked", () => {
@@ -150,6 +159,35 @@ describe("protect: sending a signed-out request to login", () => {
     const res = await app().request("/kits.data");
 
     expect(res.status).toBe(200);
+  });
+
+  it("sends a member who owes a two-factor code to the code step", async () => {
+    session.get.mockReturnValue({
+      refreshToken: "valid",
+      userId: "user-1",
+      expiresAt: FRESH,
+    });
+    vi.mocked(validateSession).mockResolvedValue(true);
+    vi.mocked(needsSecondFactor).mockResolvedValueOnce(true);
+
+    const res = await app().request("/kits");
+
+    expect(res.status).toBe(302);
+    expect(res.headers.get("location")).toBe("/two-factor?redirectTo=%2Fkits");
+  });
+
+  it("sends the member to the code step when the check itself fails", async () => {
+    session.get.mockReturnValue({
+      refreshToken: "valid",
+      userId: "user-1",
+      expiresAt: FRESH,
+    });
+    vi.mocked(validateSession).mockResolvedValue(true);
+    vi.mocked(needsSecondFactor).mockRejectedValueOnce(new Error("db down"));
+
+    const res = await app().request("/kits");
+
+    expect(res.headers.get("location")).toBe("/two-factor?redirectTo=%2Fkits");
   });
 
   it("checks the refresh token against the user the cookie names", async () => {

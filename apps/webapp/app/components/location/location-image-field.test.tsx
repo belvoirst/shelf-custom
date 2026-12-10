@@ -75,8 +75,11 @@ describe("LocationImageField", () => {
       "src",
       "/static/images/asset-placeholder.jpg"
     );
-    // Nothing to open, so the placeholder is not a button.
-    expect(screen.queryByRole("button")).not.toBeInTheDocument();
+    // Nothing to open, so the placeholder is not a preview button. (The
+    // field's other buttons pick where a new image comes from.)
+    expect(
+      screen.queryByRole("button", { name: /open preview/i })
+    ).not.toBeInTheDocument();
   });
 
   it("previews a picked file under the form's image field", async () => {

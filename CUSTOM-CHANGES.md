@@ -50,3 +50,7 @@ It is built into a self-hosted, all-in-one container image.
   `api+/assets.scan-move-units.ts` and
   `app/modules/asset/scan-unit-moves.server.ts`, which check every move first
   and then use the asset page's own move services.
+- **Searchable locations in Manage placements.** Each placement row picks its
+  location from a searchable, scrolling list of every workspace location
+  (`app/components/location/searchable-location-picker.tsx`); the route loads
+  all of them rather than the first 12.

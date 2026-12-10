@@ -26,6 +26,7 @@
  */
 import { useMemo, useState } from "react";
 import { Form } from "~/components/custom-form";
+import { SearchableLocationPicker } from "~/components/location/searchable-location-picker";
 import { Button } from "~/components/shared/button";
 import { useDisabled } from "~/hooks/use-disabled";
 import { numberInputWheelGuard } from "~/utils/number-input-wheel-guard";
@@ -300,20 +301,15 @@ export function ManagePlacementsForm({
             key={row.rowId}
             className="flex items-center gap-2 rounded-md border border-gray-200 bg-white p-2"
           >
-            <select
+            {/* Searchable and scrolling, so a workspace with many locations
+                can reach every one */}
+            <SearchableLocationPicker
+              options={availableLocations(row.locationId)}
               value={row.locationId}
-              onChange={(e) => updateLocation(row.rowId, e.target.value)}
+              onChange={(locationId) => updateLocation(row.rowId, locationId)}
               disabled={disabled}
-              className="h-9 min-w-0 flex-1 rounded-md border border-gray-300 px-2 text-sm focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500"
-              aria-label={`Location for placement ${idx + 1}`}
-            >
-              <option value="">— Select a location —</option>
-              {availableLocations(row.locationId).map((loc) => (
-                <option key={loc.id} value={loc.id}>
-                  {loc.name}
-                </option>
-              ))}
-            </select>
+              ariaLabel={`Location for placement ${idx + 1}`}
+            />
             {isQty ? (
               <div className="flex shrink-0 items-center gap-1">
                 <input

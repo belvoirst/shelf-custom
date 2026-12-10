@@ -26,9 +26,9 @@ import { data, redirect, useActionData, useLoaderData } from "react-router";
 import { z } from "zod";
 import { ManagePlacementsForm } from "~/components/assets/manage-placements-form";
 import { LocationMarkerIcon } from "~/components/icons/library";
+import { db } from "~/database/db.server";
 import {
   getAsset,
-  getLocationsForCreateAndEdit,
   replaceAssetPlacements,
 } from "~/modules/asset/service.server";
 import { isQuantityTracked } from "~/modules/asset/utils";
@@ -131,9 +131,9 @@ export async function loader({ context, request, params }: LoaderFunctionArgs) {
       action: PermissionAction.update,
     });
 
-    // getAsset + getLocationsForCreateAndEdit only need organizationId
-    // from requirePermission above — independent, parallelise.
-    const [asset, { locations }] = await Promise.all([
+    // The asset and the workspace's locations only need organizationId
+    // from requirePermission above, so they load in parallel.
+    const [asset, locations] = await Promise.all([
       getAsset({
         organizationId,
         id,
@@ -160,10 +160,12 @@ export async function loader({ context, request, params }: LoaderFunctionArgs) {
           },
         },
       }),
-      getLocationsForCreateAndEdit({
-        organizationId,
-        request,
-        defaultLocation: null,
+      // Every location, by name: each row's picker searches this list on
+      // the client, so a location missing here cannot be picked at all.
+      db.location.findMany({
+        where: { organizationId },
+        select: { id: true, name: true },
+        orderBy: { name: "asc" },
       }),
     ]);
 

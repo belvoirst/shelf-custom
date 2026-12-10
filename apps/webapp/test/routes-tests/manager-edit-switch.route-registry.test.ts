@@ -51,8 +51,14 @@ const OPENED_BY_SWITCH = [
   "routes/api+/asset.scan.ts",
   "routes/api+/assets.adjust-quantity.ts",
   "routes/api+/assets.bulk-update-location.ts",
+  // The scanner's unit moves for quantity-tracked assets: the same asset:update
+  // check as bulk-update-location, which moves them as a whole.
+  "routes/api+/assets.scan-move-units.ts",
   // bulk-update-location (kit:update) opens; bulk-delete is kit:delete.
   "routes/api+/kits.bulk-actions.ts",
+  // Downloads an image from a web address for the asset image field
+  // (asset:create): part of creating and editing an asset.
+  "routes/api+/image-from-url.ts",
   // Names a link stored in an asset's custom field: part of editing values.
   "routes/api+/link-titles.ts",
   "routes/api+/mobile+/asset.adjust-quantity.ts",
