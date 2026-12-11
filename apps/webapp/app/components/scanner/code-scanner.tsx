@@ -3,7 +3,14 @@ import { useCallback, useEffect, useReducer, useRef, useState } from "react";
 import type { BarcodeType } from "@prisma/client";
 import { TriangleLeftIcon } from "@radix-ui/react-icons";
 import { useAtom } from "jotai";
-import { ArrowRight, Camera, CameraIcon, ScanQrCode } from "lucide-react";
+import {
+  ArrowRight,
+  Camera,
+  CameraIcon,
+  Keyboard,
+  KeyboardOff,
+  ScanQrCode,
+} from "lucide-react";
 import { Link } from "react-router";
 import Webcam from "react-webcam";
 import { ClientOnly } from "remix-utils/client-only";
@@ -444,6 +451,25 @@ function ScannerMode({
   // Implemented via ref + effect (instead of autoFocus) to satisfy
   // jsx-a11y/no-autofocus while preserving the same UX.
   const inputRef = useAutoFocus<HTMLInputElement>();
+  // The on-screen keyboard stays hidden by default (`inputMode="none"`) so it
+  // does not cover the page on phones. A handheld scanner's keystrokes still
+  // reach the focused input, and a physical keyboard still types.
+  const [keyboardShown, setKeyboardShown] = useState(false);
+
+  /**
+   * Switches the on-screen keyboard on or off and focuses the input. The
+   * attribute is set on the element before focusing, so the browser applies
+   * the new mode on this same tap.
+   */
+  const toggleKeyboard = () => {
+    const next = !keyboardShown;
+    setKeyboardShown(next);
+    const input = inputRef.current;
+    if (!input) return;
+    input.inputMode = next ? "text" : "none";
+    input.blur();
+    input.focus({ preventScroll: true });
+  };
 
   const handleInputSubmit = useCallback(
     async (input: HTMLInputElement) => {
@@ -521,6 +547,7 @@ function ScannerMode({
             )}
             onChange={(e) => setInputValue(e.target.value)}
             onKeyDown={handleEnterPress}
+            inputMode={keyboardShown ? "text" : "none"}
             onFocus={() => setInputIsFocused(true)}
             onBlur={() => setInputIsFocused(false)}
           />
@@ -538,6 +565,25 @@ function ScannerMode({
         <p className="relative mt-2 text-xs text-white/70">
           Scan with your barcode scanner, or type a code and press Enter.
         </p>
+        {/* Only touch screens get an on-screen keyboard, so only they need the toggle */}
+        <Button
+          type="button"
+          variant="secondary"
+          size="xs"
+          onClick={toggleKeyboard}
+          disabled={paused}
+          aria-pressed={keyboardShown}
+          className="relative mt-2 [@media(pointer:fine)]:hidden"
+        >
+          <span className="flex items-center gap-1.5">
+            {keyboardShown ? (
+              <KeyboardOff className="size-4" />
+            ) : (
+              <Keyboard className="size-4" />
+            )}
+            {keyboardShown ? "Hide keyboard" : "Show keyboard"}
+          </span>
+        </Button>
       </div>
     </div>
   );

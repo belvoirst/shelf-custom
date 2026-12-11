@@ -59,3 +59,8 @@ It is built into a self-hosted, all-in-one container image.
   (`app/modules/tag/create-from-picker.server.ts`,
   `api+/tags.create-from-picker.ts`); a tag with that name is reused instead.
   The box searches every asset tag on the server as you type.
+- **Scanner box keeps the phone keyboard hidden.** On touch screens the
+  scanner mode input sets `inputMode="none"`, so handheld scanner keystrokes
+  arrive without the on-screen keyboard covering the page. A "Show keyboard"
+  button under the input turns it on for typing
+  (`app/components/scanner/code-scanner.tsx`).
