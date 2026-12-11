@@ -15,6 +15,7 @@ export const TagsAutocomplete = ({
   required = false,
   onInputChange,
   noOptionsText,
+  onCreate,
 }: {
   existingTags: Tag[];
   suggestions: TagSuggestion[];
@@ -26,6 +27,8 @@ export const TagsAutocomplete = ({
   onInputChange?: (value: string) => void;
   /** Text shown when no suggestion matches, e.g. while a search runs. */
   noOptionsText?: string;
+  /** Creates a tag from the typed name; see `MultiSelect`'s `onCreate`. */
+  onCreate?: (name: string) => Promise<Tag>;
 }) => (
   <MultiSelect
     className="w-full"
@@ -41,5 +44,7 @@ export const TagsAutocomplete = ({
     required={required}
     onInputChange={onInputChange}
     noOptionsText={noOptionsText}
+    onCreate={onCreate}
+    createNoun="tag"
   />
 );

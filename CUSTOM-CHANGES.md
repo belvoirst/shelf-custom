@@ -54,3 +54,8 @@ It is built into a self-hosted, all-in-one container image.
   location from a searchable, scrolling list of every workspace location
   (`app/components/location/searchable-location-picker.tsx`); the route loads
   all of them rather than the first 12.
+- **Creating tags from the asset form.** Typing a name no tag has offers
+  "Create tag: <name>" in the asset form's tags box
+  (`app/modules/tag/create-from-picker.server.ts`,
+  `api+/tags.create-from-picker.ts`); a tag with that name is reused instead.
+  The box searches every asset tag on the server as you type.

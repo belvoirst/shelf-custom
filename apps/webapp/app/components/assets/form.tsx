@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState } from "react";
 import type { Asset, Barcode, Qr } from "@prisma/client";
-import { AssetType, ConsumptionType } from "@prisma/client";
+import { AssetType, ConsumptionType, TagUseFor } from "@prisma/client";
 import {
   Popover,
   PopoverTrigger,
@@ -99,7 +99,12 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from "../shared/tooltip";
+import { createTagFromPicker } from "../tag/create-tag-from-picker";
 import { TagsAutocomplete } from "../tag/tags-autocomplete";
+import {
+  TAG_SEARCHING_TEXT,
+  useTagSuggestions,
+} from "../tag/use-tag-suggestions";
 import When from "../when/when";
 
 export const NewAssetFormSchema = z.object({
@@ -767,11 +772,11 @@ const AssetFormInner = ({
       ? actionData?.error?.message
       : undefined) ??
     fileError;
-  /** Get the tags from the loader */
-  const tagsSuggestions = useLoaderData<typeof loader>().tags.map((tag) => ({
-    label: tag.name,
-    value: tag.id,
-  }));
+  /**
+   * Asset tags, searched on the server as the member types, so every tag in
+   * the workspace can be found rather than only the first page.
+   */
+  const tagSearch = useTagSuggestions({ useFor: TagUseFor.ASSET });
 
   /**
    * Asset Model selector — rendered in two positions depending on mode
@@ -1426,7 +1431,13 @@ const AssetFormInner = ({
         >
           <TagsAutocomplete
             existingTags={tags ?? []}
-            suggestions={tagsSuggestions}
+            suggestions={tagSearch.suggestions}
+            onInputChange={tagSearch.onInputChange}
+            noOptionsText={
+              tagSearch.isSearching ? TAG_SEARCHING_TEXT : tagSearch.error
+            }
+            // Typing a name no tag has offers to create it
+            onCreate={canCreateInline.tag ? createTagFromPicker : undefined}
             hideLabel
           />
         </FormRow>

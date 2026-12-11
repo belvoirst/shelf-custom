@@ -29,7 +29,21 @@ type MultiSelectProps<T> = {
   onInputChange?: (value: string) => void;
   /** Text shown when no suggestion matches. Defaults to "No matching <label>". */
   noOptionsText?: string;
+  /**
+   * Creates an item from the typed text and resolves with it, to be selected.
+   * When given, the list offers "Create <createNoun>: <text>" for text that
+   * matches no suggestion. Reject with an Error whose message the field shows.
+   */
+  onCreate?: (text: string) => Promise<Tag>;
+  /** What `onCreate` makes, for the create option ("tag"). */
+  createNoun?: string;
 };
+
+/** Where an `onCreate` call stands, for the field's message under the box. */
+type CreateStatus =
+  | { state: "idle" }
+  | { state: "creating"; text: string }
+  | { state: "failed"; message: string };
 
 export default function MultiSelect<T>({
   className,
@@ -47,6 +61,8 @@ export default function MultiSelect<T>({
   required = false,
   onInputChange,
   noOptionsText,
+  onCreate,
+  createNoun = "item",
 }: MultiSelectProps<T>) {
   /* This is a workaround for the SSR issue with react-tag-autocomplete */
   if (typeof document === "undefined") {
@@ -71,19 +87,70 @@ export default function MultiSelect<T>({
     [items, labelKey, valueKey]
   );
 
+  const [createStatus, setCreateStatus] = useState<CreateStatus>({
+    state: "idle",
+  });
+
+  /** Adds a tag unless one with the same value is already selected. */
+  const select = useCallback((tag: Tag) => {
+    setSelected((current) =>
+      current.some((item) => item.value === tag.value)
+        ? current
+        : [...current, tag]
+    );
+  }, []);
+
   const onAdd = useCallback(
     (newTag: Tag) => {
-      setSelected([...selected, newTag]);
+      const isSuggestion = suggestions.some(
+        (item) => item.value === newTag.value
+      );
+      if (isSuggestion || !onCreate) {
+        select(newTag);
+        return;
+      }
+
+      // The create option: the library hands over the typed text as both
+      // label and value, so the item is made first and its real value kept.
+      const text = newTag.label.trim();
+      setCreateStatus({ state: "creating", text });
+      onCreate(text).then(
+        (created) => {
+          select(created);
+          setCreateStatus({ state: "idle" });
+        },
+        (cause: unknown) => {
+          setCreateStatus({
+            state: "failed",
+            message:
+              cause instanceof Error && cause.message
+                ? cause.message
+                : `Could not create the ${createNoun}.`,
+          });
+        }
+      );
     },
-    [selected]
+    [suggestions, onCreate, select, createNoun]
   );
 
-  const onDelete = useCallback(
-    (tagIndex: number) => {
-      setSelected(selected.filter((_, i) => i !== tagIndex));
+  /**
+   * Offers the create option only for text that names nothing already in the
+   * list or the selection, case ignored.
+   */
+  const canCreate = useCallback(
+    (text: string) => {
+      const typed = text.trim().toLowerCase();
+      if (!typed) return false;
+      return ![...suggestions, ...selected].some(
+        (item) => item.label.trim().toLowerCase() === typed
+      );
     },
-    [selected]
+    [suggestions, selected]
   );
+
+  const onDelete = useCallback((tagIndex: number) => {
+    setSelected((current) => current.filter((_, i) => i !== tagIndex));
+  }, []);
 
   return (
     <>
@@ -122,6 +189,12 @@ export default function MultiSelect<T>({
           onAdd={onAdd}
           onDelete={onDelete}
           onInput={onInputChange}
+          allowNew={!!onCreate}
+          // With a create option, Enter picks the first match or creates
+          // the typed name, without an arrow key first
+          activateFirstOption={!!onCreate}
+          newOptionText={`Create ${createNoun}: %value%`}
+          onValidate={onCreate ? canCreate : undefined}
           noOptionsText={noOptionsText ?? `No matching ${label}`}
           placeholderText={placeholder}
           isInvalid={!!error}
@@ -149,6 +222,16 @@ export default function MultiSelect<T>({
         <When truthy={!!error}>
           <p className="text-sm text-error-500">{error}</p>
         </When>
+        {createStatus.state === "creating" ? (
+          <p className="text-sm text-gray-600" role="status">
+            Creating {createNoun} "{createStatus.text}"...
+          </p>
+        ) : null}
+        {createStatus.state === "failed" ? (
+          <p className="text-sm text-error-500" role="alert">
+            {createStatus.message}
+          </p>
+        ) : null}
       </div>
     </>
   );
