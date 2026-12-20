@@ -8,6 +8,9 @@ export type { ExtendedPrismaClient } from "./client";
 // be a pure read. See `withPrismaRetry` in ./client.
 export { withPrismaRetry } from "./client";
 
+// Hides asset values from every result of one request (see ./client).
+export { hideAssetValues, runWithAssetValuesHidden } from "./client";
+
 // Re-export all Prisma types and enums so consumers don't need @prisma/client directly
 export { Prisma, PrismaClient } from "@prisma/client";
 export type * from "@prisma/client";

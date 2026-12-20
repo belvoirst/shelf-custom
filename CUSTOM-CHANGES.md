@@ -64,3 +64,11 @@ It is built into a self-hosted, all-in-one container image.
   arrive without the on-screen keyboard covering the page. A "Show keyboard"
   button under the input turns it on for typing
   (`app/components/scanner/code-scanner.tsx`).
+- **Guest link for view-only lookups.** Setting `GUEST_ACCESS_KEY` and
+  `GUEST_ACCESS_EMAIL` turns on `/guest/<key>`, which signs the visitor into
+  one shared account (invite it with the Base role) for 12 hours. Guest
+  sessions refuse every change, send pages outside the asset register back to
+  Assets, and blank asset values in every database result. Changing the key
+  ends every guest session (`server/middleware.ts` `guestGuard`,
+  `app/modules/auth/guest-access.server.ts`, `app/routes/guest.$key.tsx`,
+  `packages/database/src/client.ts` `runWithAssetValuesHidden`).

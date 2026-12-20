@@ -1,9 +1,18 @@
+import { runWithAssetValuesHidden } from "@shelf/database";
 import type { Context } from "hono";
 import { createMiddleware } from "hono/factory";
 import { pathToRegexp } from "path-to-regexp";
 import { getSession } from "remix-hono/session";
 
 import {
+  GUEST_HOME_PATH,
+  GUEST_LINK_PATH,
+  guestRequestRule,
+  isGuestAccessCurrent,
+  readGuestAccessConfig,
+} from "~/modules/auth/guest-access.server";
+import {
+  endSessionByRefreshToken,
   refreshAccessToken,
   validateSession,
 } from "~/modules/auth/service.server";
@@ -15,7 +24,7 @@ import { safeRedirect } from "~/utils/http.server";
 import { isQrId } from "~/utils/id";
 import { Logger } from "~/utils/logger";
 import type { FlashData, SessionData } from "./session";
-import { authSessionKey } from "./session";
+import { authSessionKey, guestAccessKey } from "./session";
 
 /**
  * Ensure host headers for React Router CSRF protection
@@ -311,6 +320,59 @@ export function refreshSession() {
     }
 
     return next();
+  });
+}
+
+/**
+ * Applies the guest link's rules to a session opened from it (see
+ * `~/modules/auth/guest-access.server`). Runs after `refreshSession()` and
+ * before `protect()`; any other session passes straight through.
+ *
+ * - A guest session whose link was turned off, whose key changed or whose time
+ *   ran out is ended, and the person is sent to the login page.
+ * - Changes are refused, except signing out.
+ * - Account, workspace and booking pages send the guest to the asset list.
+ * - Everything else runs with asset values hidden from every database result.
+ */
+export function guestGuard() {
+  return createMiddleware(async (c, next) => {
+    const session = getSession<SessionData, FlashData>(c);
+    const guest = session.get(guestAccessKey);
+    if (!guest) return next();
+
+    const auth = session.get(authSessionKey);
+    if (!auth) {
+      // Signed out: the marker has nothing left to describe
+      session.unset(guestAccessKey);
+      return next();
+    }
+
+    const path = c.req.path.endsWith(".data")
+      ? c.req.path.slice(0, -5)
+      : c.req.path;
+
+    if (!isGuestAccessCurrent(guest, readGuestAccessConfig())) {
+      await endSessionByRefreshToken(auth.refreshToken);
+      session.unset(authSessionKey);
+      session.unset(guestAccessKey);
+      // Opening the guest link again signs the person straight back in
+      if (path.startsWith(`${GUEST_LINK_PATH}/`)) return next();
+      session.flash(
+        "errorMessage",
+        "Your guest access has ended. Scan the QR code again to look things up."
+      );
+      return redirectToLogin(c, "/login");
+    }
+
+    const rule = guestRequestRule(c.req.method, path);
+    if (rule === "read-only") {
+      return c.text("Guest access is view-only.", 403);
+    }
+    if (rule === "redirect") {
+      // Same single-fetch-safe redirect the login bounce uses
+      return redirectToLogin(c, GUEST_HOME_PATH);
+    }
+    return runWithAssetValuesHidden(() => next());
   });
 }
 

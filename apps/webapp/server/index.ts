@@ -17,6 +17,7 @@ import { logger } from "./logger";
 import {
   applyForwardedProto,
   ensureHostHeaders,
+  guestGuard,
   protect,
   refreshSession,
   urlShortener,
@@ -32,8 +33,12 @@ import { appLoaderRateLimit, CONTACT_OWNER_LIMITED_KEY } from "./rate-limit";
 import { runWithRequestCache } from "./request-cache.server";
 import { normalizeRequestPath } from "./request-path";
 import { securityHeaders } from "./security-headers";
-import { authSessionKey, createSessionStorage } from "./session";
-import type { FlashData, SessionData } from "./session";
+import {
+  authSessionKey,
+  createSessionStorage,
+  guestAccessKey,
+} from "./session";
+import type { FlashData, GuestAccess, SessionData } from "./session";
 import { serverTiming } from "./timing.server";
 
 type ServerEnv = {
@@ -74,10 +79,18 @@ export const getLoadContext: HonoServerOptions<ServerEnv>["getLoadContext"] = (
       return auth;
     },
     setSession: (auth: any) => {
+      // Every sign-in replaces any guest session; the guest link marks its own
+      // session again with setGuestAccess() right after
+      session.unset(guestAccessKey);
       session.set(authSessionKey, auth);
     },
+    setGuestAccess: (access: GuestAccess) => {
+      session.set(guestAccessKey, access);
+    },
+    isGuest: session.has(guestAccessKey),
     destroySession: () => {
       session.unset(authSessionKey);
+      session.unset(guestAccessKey);
     },
     errorMessage: session.get("errorMessage") || null,
     contactOwnerRateLimited: c.get(CONTACT_OWNER_LIMITED_KEY) === true,
@@ -261,6 +274,12 @@ export default createHonoServer<ServerEnv>({
     server.use("*", refreshSession());
 
     /**
+     * Keep sessions opened from the guest link view-only and time-limited.
+     * Runs before protect() so an ended guest session is sent to /login.
+     */
+    server.use("*", guestGuard());
+
+    /**
      * Add protected routes middleware
      *
      */
@@ -284,6 +303,7 @@ export default createHonoServer<ServerEnv>({
           "/reset-password",
           "/send-otp",
           "/healthcheck",
+          "/guest/:key", // The guest link signs the visitor in itself
           // Native-app deep-link association files (iOS Universal Links /
           // Android App Links). Must be publicly reachable — the OS fetches
           // them unauthenticated to verify the Companion app's domain claim.
@@ -347,6 +367,15 @@ declare module "react-router" {
      * @param session - The auth session to commit
      */
     setSession(session: SessionData["auth"]): void;
+    /**
+     * Marks the current session as opened from the guest link. Call right
+     * after setSession(), which clears the mark.
+     *
+     * @param access - When the guest session ends and the key it used
+     */
+    setGuestAccess(access: GuestAccess): void;
+    /** Whether the current session was opened from the guest link */
+    isGuest: boolean;
     /**
      * Destroy the session from the session storage middleware
      *

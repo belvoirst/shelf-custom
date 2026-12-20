@@ -134,6 +134,59 @@ export function isReadOperation({
  */
 const CALLER_MANAGED_RETRY = new AsyncLocalStorage<true>();
 
+/**
+ * Marks the operations of one request whose results must not carry asset
+ * values (see {@link runWithAssetValuesHidden}).
+ */
+const ASSET_VALUES_HIDDEN = new AsyncLocalStorage<true>();
+
+/** Result keys that hold an asset's value, in Prisma models and raw SQL rows. */
+const ASSET_VALUE_KEYS = new Set(["valuation", "assetValue"]);
+
+/**
+ * Runs `fn` with asset values hidden: every database result produced inside
+ * it, raw SQL included, has its asset value keys set to null, however deeply
+ * they are nested. Used for viewers who may see what an asset is and where it
+ * is, but not what it is worth.
+ *
+ * @param fn - The work to run, usually the rest of a request
+ * @returns What `fn` returns
+ */
+export function runWithAssetValuesHidden<T>(fn: () => T): T {
+  return ASSET_VALUES_HIDDEN.run(true, fn);
+}
+
+/** Whether a value is a plain object or array row, not a Date, Buffer or Decimal. */
+function isPlainRecord(value: unknown): value is Record<string, unknown> {
+  if (value === null || typeof value !== "object") return false;
+  const proto = Object.getPrototypeOf(value);
+  return proto === Object.prototype || proto === null;
+}
+
+/**
+ * Sets every asset value key in a query result to null, in place.
+ *
+ * @param value - A query result: a row, a list of rows or a scalar
+ * @returns The same value, with asset values removed
+ */
+export function hideAssetValues<T>(value: T): T {
+  if (Array.isArray(value)) {
+    for (const item of value) hideAssetValues(item);
+    return value;
+  }
+  if (isPlainRecord(value)) {
+    const record: Record<string, unknown> = value;
+    for (const key of Object.keys(record)) {
+      if (ASSET_VALUE_KEYS.has(key)) {
+        record[key] = null;
+      } else {
+        hideAssetValues(record[key]);
+      }
+    }
+  }
+  return value;
+}
+
 /** Maximum number of retry attempts for a transient Prisma error. */
 const MAX_RETRIES = 2;
 
@@ -373,6 +426,8 @@ async function retryLoop<T>(
  *    retry the ambiguous in-flight codes; writes and all raw SQL do not, to
  *    avoid re-applying a statement that may already have committed (see
  *    {@link isReadOperation} and {@link withPrismaRetry}).
+ *    Inside {@link runWithAssetValuesHidden}, results also lose their asset
+ *    values.
  */
 export function createDatabaseClient(url?: string) {
   const client = new PrismaClient(url ? { datasourceUrl: url } : undefined)
@@ -396,12 +451,14 @@ export function createDatabaseClient(url?: string) {
           // A caller already retrying this operation owns the decision,
           // including the read/write call that `isReadOperation` cannot make
           // for raw SQL. Wrapping it again would just multiply the attempts.
-          if (CALLER_MANAGED_RETRY.getStore()) {
-            return query(args);
-          }
-          return retryLoop(() => query(args), {
-            operationIsRead: isReadOperation({ model, operation }),
-          });
+          const result = CALLER_MANAGED_RETRY.getStore()
+            ? await query(args)
+            : await retryLoop(() => query(args), {
+                operationIsRead: isReadOperation({ model, operation }),
+              });
+          return ASSET_VALUES_HIDDEN.getStore()
+            ? hideAssetValues(result)
+            : result;
         },
       },
     });
