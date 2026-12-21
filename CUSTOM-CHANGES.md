@@ -66,7 +66,7 @@ It is built into a self-hosted, all-in-one container image.
   (`app/components/scanner/code-scanner.tsx`).
 - **Guest link for view-only lookups.** Setting `GUEST_ACCESS_KEY` and
   `GUEST_ACCESS_EMAIL` turns on `/guest/<key>`, which signs the visitor into
-  one shared account (invite it with the Base role) for 12 hours. Guest
+  one shared account (invite it with the Base role) for 1.5 hours. Guest
   sessions refuse every change, send pages outside the asset register (and
   any booking page) back to Assets, and blank asset values in every database
   result. The guest's roles are marked view-only (`isViewOnly` in

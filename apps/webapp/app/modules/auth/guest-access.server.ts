@@ -20,7 +20,7 @@ import { mapAuthSession } from "./mappers.server";
 const label: ErrorLabel = "Auth";
 
 /** How long one scan of the guest link keeps a person signed in. */
-export const GUEST_SESSION_HOURS = 12;
+export const GUEST_SESSION_HOURS = 1.5;
 
 /** The shortest key accepted, so the link cannot be guessed. */
 export const GUEST_KEY_MIN_LENGTH = 24;
