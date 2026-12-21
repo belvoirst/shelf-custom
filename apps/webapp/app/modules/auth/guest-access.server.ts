@@ -169,6 +169,33 @@ export function guestRequestRule(
   return closed ? "redirect" : "allow";
 }
 
+/** One of the guest account's workspaces, as {@link pickGuestWorkspaceId} reads it. */
+export type GuestWorkspace = {
+  id: string;
+  type: "PERSONAL" | "TEAM";
+};
+
+/**
+ * The workspace a guest session opens in. Always a team workspace: the guest
+ * account owns its personal workspace, so opening that one would show it as
+ * an owner, with none of the team's assets.
+ *
+ * @param workspaces - Every workspace the guest account belongs to
+ * @param lastSelectedId - The account's last chosen workspace, if any
+ * @returns The last chosen workspace when it is a team one, otherwise the
+ *   first team workspace, or null when the account has joined no team
+ */
+export function pickGuestWorkspaceId(
+  workspaces: readonly GuestWorkspace[],
+  lastSelectedId: string | null
+): string | null {
+  const teams = workspaces.filter((workspace) => workspace.type === "TEAM");
+  const lastSelected = teams.find(
+    (workspace) => workspace.id === lastSelectedId
+  );
+  return (lastSelected ?? teams[0])?.id ?? null;
+}
+
 /**
  * Opens a session for the shared guest account without its password: a
  * sign-in link is made with the admin client and redeemed on the server, so

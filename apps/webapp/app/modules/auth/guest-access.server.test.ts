@@ -1,6 +1,7 @@
 /**
  * Tests for the guest link rules: when the link is on, which key opens it,
- * how long a guest session lasts and what a guest may request.
+ * how long a guest session lasts, what a guest may request and which
+ * workspace a guest session opens in.
  *
  * @see {@link file://./guest-access.server.ts}
  */
@@ -12,6 +13,7 @@ import {
   guestRequestRule,
   isGuestAccessCurrent,
   newGuestAccess,
+  pickGuestWorkspaceId,
   readGuestAccessConfig,
 } from "./guest-access.server";
 
@@ -137,5 +139,26 @@ describe("guestRequestRule", () => {
 
   it("matches whole path segments, not prefixes of other names", () => {
     expect(guestRequestRule("GET", "/homeward")).toBe("allow");
+  });
+});
+
+describe("pickGuestWorkspaceId", () => {
+  const personal = { id: "personal", type: "PERSONAL" as const };
+  const team = { id: "team", type: "TEAM" as const };
+  const otherTeam = { id: "other-team", type: "TEAM" as const };
+
+  it("opens a team workspace, never the guest account's personal one", () => {
+    expect(pickGuestWorkspaceId([personal, team], null)).toBe("team");
+    expect(pickGuestWorkspaceId([personal, team], "personal")).toBe("team");
+  });
+
+  it("keeps the last chosen team workspace when the account has several", () => {
+    expect(pickGuestWorkspaceId([team, otherTeam], "other-team")).toBe(
+      "other-team"
+    );
+  });
+
+  it("finds no workspace when the account has joined no team", () => {
+    expect(pickGuestWorkspaceId([personal], "personal")).toBeNull();
   });
 });
