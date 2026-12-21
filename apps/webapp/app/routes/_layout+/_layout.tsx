@@ -362,7 +362,9 @@ export async function loader({ context, request }: LoaderFunctionArgs) {
         minimizedSidebar: userPrefsCookie.minimizedSidebar,
         scannerCameraId: userPrefsCookie.scannerCameraId as string | undefined,
         isAdmin,
-        canUseBookings: canUseBookings(currentOrganization),
+        // A guest-link session never books, so it gets no booking UI.
+        canUseBookings: canUseBookings(currentOrganization) && !context.isGuest,
+        isGuest: context.isGuest,
         canUseAudits: canUseAudits(currentOrganization),
         unreadUpdatesCount,
         // Explicit annotation keeps the loader's inferred type small.

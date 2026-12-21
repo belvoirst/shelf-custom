@@ -12,7 +12,7 @@
  */
 import type { OrganizationRoles } from "@prisma/client";
 import type { MemberRoles } from "./member-roles";
-import { workspaceGrantsOf } from "./member-roles";
+import { isViewOnly, viewOnlyAllows, workspaceGrantsOf } from "./member-roles";
 import {
   PermissionAction,
   PermissionEntity,
@@ -65,9 +65,13 @@ export function canSeeAdminArea({
   roles: readonly OrganizationRoles[] | MemberRoles | undefined;
   area: AdminArea;
 }): boolean {
+  const gate = ADMIN_AREA_GATES[area];
+  if (isViewOnly(roles) && !viewOnlyAllows(gate.entity, [gate.action])) {
+    return false;
+  }
   return roleHasPermission({
     roles,
-    ...ADMIN_AREA_GATES[area],
+    ...gate,
     workspace: workspaceGrantsOf(roles),
   });
 }

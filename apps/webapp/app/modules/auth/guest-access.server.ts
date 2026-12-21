@@ -135,6 +135,13 @@ const GUEST_CLOSED_PREFIXES = [
   "/reminders",
 ];
 
+/**
+ * Any path segment naming bookings (`/assets/:id/bookings`,
+ * `/kits/:id/assets/create-new-booking`, `/api/bookings.get-all`): guests
+ * never see or make bookings.
+ */
+const GUEST_BOOKING_SEGMENT = /\/[^/]*booking/i;
+
 /** The only path a guest may send changes to: signing out. */
 const GUEST_WRITABLE_PATHS = new Set(["/logout"]);
 
@@ -154,9 +161,11 @@ export function guestRequestRule(
   if (!isRead) {
     return GUEST_WRITABLE_PATHS.has(path) ? "allow" : "read-only";
   }
-  const closed = GUEST_CLOSED_PREFIXES.some(
-    (prefix) => path === prefix || path.startsWith(`${prefix}/`)
-  );
+  const closed =
+    GUEST_BOOKING_SEGMENT.test(path) ||
+    GUEST_CLOSED_PREFIXES.some(
+      (prefix) => path === prefix || path.startsWith(`${prefix}/`)
+    );
   return closed ? "redirect" : "allow";
 }
 

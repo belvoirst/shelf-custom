@@ -19,7 +19,9 @@ import {
 } from "@shelf/permissions";
 import { describe, expect, it } from "vitest";
 
+import { withWorkspaceGrants } from "./member-roles";
 import { userHasPermission } from "./permission.validator.client";
+import { NO_WORKSPACE_GRANTS } from "./role-access";
 
 describe("userHasPermission (client adapter)", () => {
   it("never disagrees with the shared resolver across the whole matrix", () => {
@@ -91,5 +93,51 @@ describe("userHasPermission (client adapter)", () => {
         action: PermissionAction.read,
       })
     ).toBe(false);
+  });
+
+  describe("in a view-only (guest-link) session", () => {
+    const guest = withWorkspaceGrants(
+      [OrganizationRoles.BASE],
+      NO_WORKSPACE_GRANTS,
+      true
+    );
+
+    it("still reads assets and kits", () => {
+      for (const entity of [PermissionEntity.asset, PermissionEntity.kit]) {
+        expect(
+          userHasPermission({
+            roles: guest,
+            entity,
+            action: PermissionAction.read,
+          })
+        ).toBe(true);
+      }
+    });
+
+    it("sees nothing of bookings or audits", () => {
+      for (const entity of [PermissionEntity.booking, PermissionEntity.audit]) {
+        expect(
+          userHasPermission({
+            roles: guest,
+            entity,
+            action: [PermissionAction.read, PermissionAction.create],
+          })
+        ).toBe(false);
+      }
+    });
+
+    it("is offered no change the role would otherwise allow", () => {
+      expect(
+        userHasPermission({
+          roles: withWorkspaceGrants(
+            [OrganizationRoles.ADMIN],
+            NO_WORKSPACE_GRANTS,
+            true
+          ),
+          entity: PermissionEntity.asset,
+          action: PermissionAction.update,
+        })
+      ).toBe(false);
+    });
   });
 });

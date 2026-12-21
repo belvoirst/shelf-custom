@@ -27,6 +27,7 @@ import type { loader } from "~/routes/_layout+/_layout";
 import { isPersonalOrg } from "~/utils/organization";
 import type { AdminArea } from "~/utils/permissions/admin-areas";
 import { canSeeAdminArea } from "~/utils/permissions/admin-areas";
+import { isViewOnly } from "~/utils/permissions/member-roles";
 import {
   visibleSettingsTabs,
   visibleTeamTabs,
@@ -208,6 +209,9 @@ export function useSidebarNavItems() {
       type: "parent",
       title: "Bookings",
       Icon: CalendarRangeIcon,
+      // A guest-link session never sees bookings. The sidebar renders on the
+      // server, where the `.client` permission validator is not available.
+      hidden: isViewOnly(roles),
       disabled: bookingDisabled,
       children: [
         {

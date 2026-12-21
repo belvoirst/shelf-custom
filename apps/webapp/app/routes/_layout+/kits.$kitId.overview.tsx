@@ -11,6 +11,7 @@ import { Card } from "~/components/shared/card";
 import { DateS } from "~/components/shared/date";
 import { InfoTooltip } from "~/components/shared/info-tooltip";
 import When from "~/components/when/when";
+import { useOrganizationRoles } from "~/hooks/use-organization-roles";
 import { getKitOverviewFields } from "~/modules/kit/fields";
 import { getKit } from "~/modules/kit/service.server";
 import { appendToMetaTitle } from "~/utils/append-to-meta-title";
@@ -18,6 +19,7 @@ import { getClientHint } from "~/utils/client-hints";
 import { formatCurrency } from "~/utils/currency";
 import { makeShelfError } from "~/utils/error";
 import { error, getParams, payload } from "~/utils/http.server";
+import { isViewOnly } from "~/utils/permissions/member-roles";
 import {
   PermissionAction,
   PermissionEntity,
@@ -88,6 +90,8 @@ export const handle = {
 export default function KitOverview() {
   const { kit, currentOrganization, locale } = useLoaderData<typeof loader>();
   const { canUseBarcodes } = useBarcodePermissions();
+  // A guest-link session sees no asset values, so the total would read zero.
+  const showTotalValue = !isViewOnly(useOrganizationRoles());
   // Multiplies per-unit `valuation` by `AssetKit.quantity` — units of
   // this asset *in this kit*, not workspace stock. A QT asset stocked
   // at 100 with 5 in this kit contributes `valuation × 5`, not × 100.
@@ -172,30 +176,32 @@ export default function KitOverview() {
           </li>
         </When>
 
-        <li className="w-full border-b-[1.1px] border-b-gray-100 p-4 last:border-b-0 md:flex">
-          <span className="w-1/4 text-[14px] font-medium text-gray-900">
-            Total value{" "}
-            <InfoTooltip
-              iconClassName="size-4"
-              content={
-                <>
-                  <h6>Total value</h6>
-                  <p>
-                    A sum of all assets' values in this kit. If no assets are
-                    present, this will be zero.
-                  </p>
-                </>
-              }
-            />
-          </span>
-          <div className="mt-1 whitespace-pre-wrap text-gray-600 md:mt-0 md:w-3/5">
-            {formatCurrency({
-              value: totalValue,
-              locale,
-              currency: currentOrganization.currency,
-            })}
-          </div>
-        </li>
+        <When truthy={showTotalValue}>
+          <li className="w-full border-b-[1.1px] border-b-gray-100 p-4 last:border-b-0 md:flex">
+            <span className="w-1/4 text-[14px] font-medium text-gray-900">
+              Total value{" "}
+              <InfoTooltip
+                iconClassName="size-4"
+                content={
+                  <>
+                    <h6>Total value</h6>
+                    <p>
+                      A sum of all assets' values in this kit. If no assets are
+                      present, this will be zero.
+                    </p>
+                  </>
+                }
+              />
+            </span>
+            <div className="mt-1 whitespace-pre-wrap text-gray-600 md:mt-0 md:w-3/5">
+              {formatCurrency({
+                value: totalValue,
+                locale,
+                currency: currentOrganization.currency,
+              })}
+            </div>
+          </li>
+        </When>
 
         {(() => {
           const kitWithBarcodes = kit as KitWithOptionalBarcodes;

@@ -70,6 +70,7 @@ import {
   readFormData,
 } from "~/utils/http.server";
 import { assertAssetsAreNotArchived } from "~/utils/org-validation.server";
+import { isViewOnly } from "~/utils/permissions/member-roles";
 import {
   PermissionAction,
   PermissionEntity,
@@ -631,6 +632,7 @@ export default function AssetDetailsPage() {
   const { asset } = useLoaderData<typeof loader>();
 
   const roles = useOrganizationRoles();
+  const canSeeBookings = !isViewOnly(roles);
 
   const items = [
     { to: "overview", content: "Overview" },
@@ -644,7 +646,7 @@ export default function AssetDetailsPage() {
     })
       ? [{ to: "activity", content: "Activity" }]
       : []),
-    { to: "bookings", content: "Bookings" },
+    ...(canSeeBookings ? [{ to: "bookings", content: "Bookings" }] : []),
     ...(userHasPermission({
       roles,
       entity: PermissionEntity.assetReminders,
@@ -702,7 +704,7 @@ export default function AssetDetailsPage() {
         <When truthy={canOpenAssetActionsMenu(roles)}>
           <ActionsDropdown />
         </When>
-        <BookingActionsDropdown />
+        {canSeeBookings ? <BookingActionsDropdown /> : null}
         <RecordNavigation navigation={recordNavigation} />
       </Header>
       <HorizontalTabs items={items} />

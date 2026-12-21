@@ -21,7 +21,7 @@ import type { OrganizationRoles } from "@prisma/client";
 import type { PermissionAction, PermissionEntity } from "@shelf/permissions";
 import { roleHasPermission } from "@shelf/permissions";
 import type { MemberRoles } from "./member-roles";
-import { workspaceGrantsOf } from "./member-roles";
+import { isViewOnly, viewOnlyAllows, workspaceGrantsOf } from "./member-roles";
 import type { WorkspaceGrantSettings } from "./role-access";
 
 type UserHasPermissionArgs = {
@@ -63,7 +63,8 @@ type UserHasPermissionArgs = {
  * @param action - A single action, or an array meaning ANY-match.
  * @param workspace - Switches to use instead of the ones the roles carry.
  * @param matrixOnly - `true` ignores every switch.
- * @returns `true` when any held role grants it.
+ * @returns `true` when any held role grants it. Roles marked view-only (a
+ *   guest-link session) answer reads only, and nothing on bookings or audits.
  * @throws Never — unknown roles/entities resolve to `false`.
  */
 export function userHasPermission({
@@ -73,6 +74,12 @@ export function userHasPermission({
   workspace,
   matrixOnly,
 }: UserHasPermissionArgs): boolean {
+  if (
+    isViewOnly(roles) &&
+    !viewOnlyAllows(entity, typeof action === "string" ? [action] : action)
+  ) {
+    return false;
+  }
   return roleHasPermission({
     roles,
     entity,

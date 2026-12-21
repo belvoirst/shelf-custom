@@ -110,6 +110,31 @@ describe("guestRequestRule", () => {
     }
   });
 
+  it("sends a guest away from bookings reached through an asset or kit", () => {
+    for (const path of [
+      "/assets/abc/bookings",
+      "/assets/abc/overview/add-to-existing-booking",
+      "/kits/abc/bookings",
+      "/kits/abc/assets/create-new-booking",
+      "/api/bookings.get-all",
+    ]) {
+      expect(guestRequestRule("GET", path)).toBe("redirect");
+    }
+  });
+
+  it("lets a guest look through assets and kits", () => {
+    for (const path of [
+      "/assets",
+      "/assets/abc/overview",
+      "/kits",
+      "/kits/abc/assets",
+      "/kits/abc/overview",
+      "/scanner",
+    ]) {
+      expect(guestRequestRule("GET", path)).toBe("allow");
+    }
+  });
+
   it("matches whole path segments, not prefixes of other names", () => {
     expect(guestRequestRule("GET", "/homeward")).toBe("allow");
   });

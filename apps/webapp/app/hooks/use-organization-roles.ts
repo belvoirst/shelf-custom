@@ -6,7 +6,9 @@
  * For permission-MATRIX checks only: `userHasPermission({ roles, entity,
  * action })` grants the union of every held role, so it needs the whole
  * array, and it reads the switches the array carries, so a gate shows what
- * the owner switched on without passing anything else. Questions about reach
+ * the owner switched on without passing anything else. In a guest-link
+ * session the array is marked view-only, so those gates hide every change and
+ * every booking. Questions about reach
  * (whose bookings, whose custody, which audits, workspace ownership) read
  * `useRoleAccess()` instead. `undefined` until the layout data loads;
  * `userHasPermission` denies on it.
@@ -29,14 +31,15 @@ export function useOrganizationRoles(): MemberRoles | undefined {
   const layout = useRouteLoaderData<typeof loader>("routes/_layout+/_layout");
   const roles = layout?.currentOrganizationUserRoles;
   const workspaceGrants = layout?.roleAccess.workspaceGrants;
+  const viewOnly = layout?.isGuest ?? false;
 
   // why: memoized so the array keeps its identity across renders while the
   // loader data is unchanged; consumers put `roles` in effect and memo deps.
   return useMemo(
     () =>
       roles && workspaceGrants
-        ? withWorkspaceGrants(roles, workspaceGrants)
+        ? withWorkspaceGrants(roles, workspaceGrants, viewOnly)
         : roles,
-    [roles, workspaceGrants]
+    [roles, workspaceGrants, viewOnly]
   );
 }

@@ -64,6 +64,7 @@ import { makeShelfError } from "~/utils/error";
 import { payload, error, getParams, parseData } from "~/utils/http.server";
 import { wrapLinkForNote, wrapUserLinkForNote } from "~/utils/markdoc-wrappers";
 import { userCanViewSpecificCustody } from "~/utils/permissions/custody-and-bookings-permissions.validator.client";
+import { isViewOnly } from "~/utils/permissions/member-roles";
 import {
   PermissionAction,
   PermissionEntity,
@@ -625,10 +626,13 @@ export default function KitDetails() {
     (ak) => !ak.asset.availableToBook
   );
 
+  // A guest-link session never sees bookings.
+  const canSeeBookings = !isViewOnly(roles);
+
   const items = [
     { to: "assets", content: "Assets" },
     { to: "overview", content: "Overview" },
-    { to: "bookings", content: "Bookings" },
+    ...(canSeeBookings ? [{ to: "bookings", content: "Bookings" }] : []),
   ];
 
   const matches = useMatches();
@@ -681,7 +685,7 @@ export default function KitDetails() {
         >
           <ActionsDropdown />
         </When>
-        <BookingActionsDropdown />
+        {canSeeBookings ? <BookingActionsDropdown /> : null}
         <RecordNavigation navigation={recordNavigation} />
       </Header>
 
